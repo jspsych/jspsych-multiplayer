@@ -152,6 +152,8 @@ export interface FakeBackendOptions {
    * an onDisconnect is armed, so arming a write the rules forbid fails at once.
    */
   denyOnDisconnect?: (path: string) => boolean;
+  /** The initial `.info/serverTimeOffset`, in ms. Defaults to 0. */
+  serverTimeOffset?: number;
 }
 
 export class FakeBackend implements FirebaseBackend {
@@ -170,6 +172,8 @@ export class FakeBackend implements FirebaseBackend {
   /** Paths with an armed onDisconnect().remove(), consumed when the "server" fires it. */
   private readonly armed = new Set<string>();
   private readonly connectedCbs = new Set<(connected: boolean) => void>();
+  private readonly offsetCbs = new Set<(offset: number) => void>();
+  private offset: number;
 
   goOfflineCalls = 0;
 
@@ -184,6 +188,7 @@ export class FakeBackend implements FirebaseBackend {
     this.transactionsGuessNull = options.transactionsGuessNull ?? false;
     this.beforeTransactionRead = options.beforeTransactionRead ?? null;
     this.denyOnDisconnect = options.denyOnDisconnect ?? null;
+    this.offset = options.serverTimeOffset ?? 0;
   }
 
   signIn(): Promise<string> {
@@ -265,6 +270,12 @@ export class FakeBackend implements FirebaseBackend {
     return () => this.connectedCbs.delete(cb);
   }
 
+  onServerTimeOffset(cb: (offset: number) => void): Unsubscribe {
+    this.offsetCbs.add(cb);
+    cb(this.offset);
+    return () => this.offsetCbs.delete(cb);
+  }
+
   goOffline(): void {
     this.goOfflineCalls++;
   }
@@ -294,6 +305,12 @@ export class FakeBackend implements FirebaseBackend {
   simulateBlip(): void {
     this.simulateDrop();
     this.setConnected(true);
+  }
+
+  /** Re-measure `.info/serverTimeOffset`, as the SDK does on reconnect, and notify subscribers. */
+  setServerTimeOffset(offset: number): void {
+    this.offset = offset;
+    for (const cb of [...this.offsetCbs]) cb(offset);
   }
 
   /** Whether a path currently has an armed onDisconnect (for assertions). */

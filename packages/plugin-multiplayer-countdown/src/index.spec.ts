@@ -16,8 +16,12 @@ import MultiplayerCountdownPlugin from ".";
  * `abortTrialTimers()` reproduces what `abortExperiment()` does to a trial's timers. Dropout timers
  * are off (`dropoutTimeout: null`) so seeded, unconnected peers don't add timers of their own.
  */
-async function setup(seed: GroupSessionData = {}) {
+async function setup(
+  seed: GroupSessionData = {},
+  { serverTimeOffset = null as number | null } = {},
+) {
   const hub = new MemoryHub();
+  hub.serverTimeOffset = serverTimeOffset;
   for (const [id, data] of Object.entries(seed)) if (id !== "me") hub.addPeer(id, data);
   const me = await hub.join("me", { connect: { dropoutTimeout: null } });
   const multiplayer = me.jsPsych.multiplayer;
@@ -114,6 +118,28 @@ describe("multiplayer-countdown plugin", () => {
     // Only the countdown key is written — merging the rest of the slot is `update`'s job.
     expect(updateSpy).toHaveBeenCalledWith({ [KEY]: BASE });
     expect(multiplayer.getAll().me).toEqual({ role: "proposer", [KEY]: BASE });
+  });
+
+  it("uses the group's shared clock, and records that it was synced", async () => {
+    // The backend's clock is 2 s behind this computer's, as when this computer's clock is fast
+    const { jsPsych, multiplayer } = await setup({}, { serverTimeOffset: -2000 });
+    const finished: Array<Record<string, any>> = [];
+    jsPsych.finishTrial = (data) => finished.push(data);
+    new MultiplayerCountdownPlugin(jsPsych as never).trial(display(), {
+      ...base,
+      duration: 1000,
+    } as never);
+
+    expect(multiplayer.getAll().me[KEY]).toBe(BASE - 2000);
+    jest.advanceTimersByTime(1000);
+    expect(finished).toHaveLength(1);
+    expect(finished[0]).toMatchObject({ started_at: BASE - 2000, clock_synced: true });
+  });
+
+  it("records clock_synced: false when the backend has no clock", async () => {
+    const { finished } = await run({ duration: 100 });
+    jest.advanceTimersByTime(100);
+    expect(finished[0].clock_synced).toBe(false);
   });
 
   it("keep-if-present: does not overwrite an existing timestamp, and does not re-write", async () => {

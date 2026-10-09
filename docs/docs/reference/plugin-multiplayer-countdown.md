@@ -54,6 +54,7 @@ The trial throws an error if `duration` is missing or not a positive number.
 | `started_at` | `number` | When the group's countdown started (the earliest start time any participant wrote), in milliseconds since 1970. |
 | `own_started_at` | `number` | When this participant reached the trial, by their own clock. The gap from `started_at` is roughly how much later they arrived than the first participant. |
 | `displayed_duration` | `number` | How long this participant saw the timer, in ms. Less than `duration` for anyone who arrived after the first participant. |
+| `clock_synced` | `boolean` | Whether the times came from the group's shared clock (`jsPsych.multiplayer.clockSynced`). When `false`, each participant's times came from their own computer's clock. |
 | `mode` | `string` | `"countdown"` or `"countup"`. |
 | `multiplayer_outcome` | `string` | `"completed"`, or `"connection_lost"` if this participant's connection was lost for good during the countdown. The timer still runs to the end, from the start time it already had. |
 | `left_participant` | `null` | Always `null`: the countdown doesn't depend on any other participant. It is recorded so every multiplayer trial has the same columns. |
@@ -73,9 +74,12 @@ not wait for anyone who is late or has left. To make everyone start together, pu
 [`multiplayer-ready`](plugin-multiplayer-ready) or [`multiplayer-sync`](plugin-multiplayer-sync)
 trial before it. To be sure everyone has finished before the next trial, put one after it.
 
-Each participant's clock uses their own computer's time. If one computer's clock is badly wrong
-(running behind by several seconds, say), the group's countdown can end early for everyone else.
-With normally set clocks, the difference is a few milliseconds.
+The times come from [`jsPsych.multiplayer.now()`](multiplayer-api#shared-clock), the group's
+shared clock. With a backend that reports its time (Firebase, or the local adapter's tabs), every
+participant's clock agrees to within tens of milliseconds, even if a computer's own clock is wrong.
+With JATOS, each participant's countdown uses their own computer's time: if one computer's clock is
+badly wrong (running behind by several seconds, say), the group's countdown can end early for
+everyone else. The `clock_synced` field records which case applied.
 
 ## Each countdown starts a fresh clock
 
@@ -148,10 +152,14 @@ scope:
 
 ```js
 const key = jsPsychMultiplayerCountdown.startedAtKey("draw_phase");
-jsPsych.multiplayer.update({ [key]: Date.now() }); // once, when the trial starts
+jsPsych.multiplayer.update({ [key]: jsPsych.multiplayer.now() }); // once, when the trial starts
 
 // Then, on a timer:
 const startedAt = jsPsychMultiplayerCountdown.resolveStartedAt(jsPsych.multiplayer.getAll(), key);
-const remaining = jsPsychMultiplayerCountdown.computeRemaining(startedAt, 60000, Date.now());
+const remaining = jsPsychMultiplayerCountdown.computeRemaining(
+  startedAt,
+  60000,
+  jsPsych.multiplayer.now(),
+);
 clockElement.textContent = jsPsychMultiplayerCountdown.formatTime(remaining);
 ```

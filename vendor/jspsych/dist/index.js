@@ -2,7 +2,7 @@ import autoBind from 'auto-bind';
 import rw from 'random-words';
 import seedrandom from 'seedrandom/lib/alea.js';
 
-var version = "8.2.3";
+var version = "8.4.0";
 
 class ExtensionManager {
   constructor(dependencies, extensionsConfiguration) {
@@ -124,6 +124,324 @@ var utils = /*#__PURE__*/Object.freeze({
   deepCopy: deepCopy,
   deepMerge: deepMerge,
   unique: unique
+});
+
+const round = (x) => Math.round(x * 1e10) / 1e10;
+const isPositiveFinite = (x) => typeof x === "number" && Number.isFinite(x) && x > 0;
+const isPositiveInteger = (x) => typeof x === "number" && Number.isInteger(x) && x >= 1;
+function resolveStep(step) {
+  const s = typeof step === "number" ? { up: step, down: step } : step;
+  if (typeof s !== "object" || s === null || !isPositiveFinite(s.up) || !isPositiveFinite(s.down)) {
+    throw new Error("jsPsych.adaptive: step sizes must be positive finite numbers.");
+  }
+  return { up: s.up, down: s.down };
+}
+const STOP_RULES = [
+  "trials",
+  "reversals",
+  "consecutive_failures",
+  "failures_at_level",
+  "ceiling"
+];
+const isRunLength = (x) => x === Infinity || isPositiveInteger(x);
+class Staircase {
+  constructor(input) {
+    this.procedure = "staircase";
+    this._history = [];
+    this._reversal_levels = [];
+    this._last_move = null;
+    this._correct_run = 0;
+    this._incorrect_run = 0;
+    this._failures_at_level = 0;
+    this._ceiling_hits = 0;
+    this._consecutive_failures = 0;
+    this._done = false;
+    this._stop_reason = null;
+    const config = deepCopy(input);
+    this.config = config;
+    const n_up = config.up === void 0 ? 1 : config.up ?? Infinity;
+    const n_down = config.down === void 0 ? 1 : config.down ?? Infinity;
+    this.correct_moves = config.correct_moves ?? "down";
+    [this.n_correct, this.n_incorrect] = this.correct_moves === "up" ? [n_up, n_down] : [n_down, n_up];
+    if (typeof config.start_level !== "number" || !Number.isFinite(config.start_level)) {
+      throw new Error("jsPsych.adaptive: `start_level` must be a finite number.");
+    }
+    const bounds = config.bounds ?? [null, null];
+    if (!Array.isArray(bounds) || bounds.length !== 2 || bounds.some((b) => b !== null && (typeof b !== "number" || Number.isNaN(b)))) {
+      throw new Error(
+        "jsPsych.adaptive: `bounds` must be [min, max], where each is a number or null (no bound)."
+      );
+    }
+    this.min = bounds[0] ?? -Infinity;
+    this.max = bounds[1] ?? Infinity;
+    if (!isRunLength(n_up) || !isRunLength(n_down)) {
+      throw new Error(
+        "jsPsych.adaptive: `up` and `down` must be positive integers, or null (never move)."
+      );
+    }
+    if (this.correct_moves !== "down" && this.correct_moves !== "up") {
+      throw new Error("jsPsych.adaptive: `correct_moves` must be 'down' or 'up'.");
+    }
+    if (!(this.min < this.max)) {
+      throw new Error("jsPsych.adaptive: `bounds` must be [min, max] with min < max.");
+    }
+    if (config.start_level < this.min || config.start_level > this.max) {
+      throw new Error("jsPsych.adaptive: `start_level` is outside `bounds`.");
+    }
+    if (config.stop !== void 0 && (typeof config.stop !== "object" || config.stop === null)) {
+      throw new Error("jsPsych.adaptive: `stop` must be an object.");
+    }
+    for (const rule of STOP_RULES) {
+      const value = config.stop?.[rule];
+      if (value !== void 0 && !isPositiveInteger(value)) {
+        throw new Error(`jsPsych.adaptive: \`stop.${rule}\` must be a positive integer.`);
+      }
+    }
+    if (config.stop?.ceiling !== void 0 && !Number.isFinite(this.hardest)) {
+      throw new Error(
+        `jsPsych.adaptive: \`stop.ceiling\` needs a finite ${this.correct_moves === "up" ? "upper" : "lower"} bound.`
+      );
+    }
+    const schedule = config.step_sizes ?? [config.step_size ?? 1];
+    if (schedule.length === 0) {
+      throw new Error("jsPsych.adaptive: `step_sizes` must not be empty.");
+    }
+    this.steps = schedule.map(resolveStep);
+    this._level = config.start_level;
+    if (config.up === Infinity) config.up = null;
+    if (config.down === Infinity) config.down = null;
+    if (config.bounds) {
+      config.bounds = [
+        Number.isFinite(this.min) ? this.min : null,
+        Number.isFinite(this.max) ? this.max : null
+      ];
+    }
+  }
+  /** The level to present on the next trial. */
+  get level() {
+    return this._level;
+  }
+  get done() {
+    return this._done;
+  }
+  /** Why the procedure ended, or `null` while it is running. */
+  get stop_reason() {
+    return this._stop_reason;
+  }
+  get label() {
+    return this.config.label;
+  }
+  get reversals() {
+    return this._reversal_levels.length;
+  }
+  /** Levels at which reversals occurred, in order. */
+  get reversal_levels() {
+    return [...this._reversal_levels];
+  }
+  get trial_count() {
+    return this._history.length;
+  }
+  get history() {
+    return this._history.map((h) => ({ ...h }));
+  }
+  /**
+   * Record whether the response to the trial presented at `level` was correct and return the next
+   * level. Throws if `correct` is not a boolean or if the procedure is already `done`.
+   */
+  update(correct) {
+    if (this._done) {
+      throw new Error("jsPsych.adaptive: update() called on a staircase that is already done.");
+    }
+    if (typeof correct !== "boolean") {
+      throw new Error(
+        `jsPsych.adaptive: update() expects true or false, but received ${typeof correct === "string" ? `"${correct}"` : String(correct)}.`
+      );
+    }
+    const presented = this._level;
+    this._consecutive_failures = correct ? 0 : this._consecutive_failures + 1;
+    let reversal = false;
+    if (correct) {
+      this._correct_run++;
+      this._incorrect_run = 0;
+    } else {
+      this._incorrect_run++;
+      this._correct_run = 0;
+    }
+    let move = null;
+    if (correct && this._correct_run >= this.n_correct) {
+      move = this.correct_moves;
+      this._correct_run = 0;
+    } else if (!correct && this._incorrect_run >= this.n_incorrect) {
+      move = this.correct_moves === "down" ? "up" : "down";
+      this._incorrect_run = 0;
+    }
+    if (move) {
+      if (this._last_move !== null && move !== this._last_move) {
+        reversal = true;
+        this._reversal_levels.push(presented);
+      }
+      const step = this.currentStep();
+      this._last_move = move;
+      this._level = this.clamp(presented + (move === "up" ? step.up : -step.down));
+    }
+    if (this._level !== presented) this._failures_at_level = 0;
+    else if (!correct) this._failures_at_level++;
+    if (presented !== this.hardest) this._ceiling_hits = 0;
+    if (correct && presented === this.hardest) this._ceiling_hits++;
+    const entry = {
+      trial: this._history.length + 1,
+      level: presented,
+      correct,
+      next_level: this._level,
+      reversal
+    };
+    this._history.push(entry);
+    this.checkStop();
+    return this._level;
+  }
+  /**
+   * The staircase's estimate of the level it is tracking: the mean level of the last
+   * `last_n_reversals` reversals (all reversals if omitted or if fewer have occurred). Returns
+   * `null` if there has been no reversal.
+   */
+  estimate(options = {}) {
+    const n = options.last_n_reversals;
+    if (n !== void 0 && (!Number.isInteger(n) || n < 1)) {
+      throw new Error("jsPsych.adaptive: `last_n_reversals` must be a positive integer.");
+    }
+    const levels = n === void 0 ? this._reversal_levels : this._reversal_levels.slice(-n);
+    if (levels.length === 0) return null;
+    return round(levels.reduce((a, b) => a + b, 0) / levels.length);
+  }
+  toJSON() {
+    return {
+      procedure: this.procedure,
+      label: this.config.label ?? null,
+      config: deepCopy(this.config),
+      level: this._level,
+      done: this._done,
+      stop_reason: this._stop_reason,
+      trial_count: this.trial_count,
+      reversals: this.reversals,
+      reversal_levels: this.reversal_levels,
+      estimate: this.estimate(),
+      history: this.history
+    };
+  }
+  /** The bound that correct responses move toward. */
+  get hardest() {
+    return this.correct_moves === "up" ? this.max : this.min;
+  }
+  currentStep() {
+    return this.steps[Math.min(this._reversal_levels.length, this.steps.length - 1)];
+  }
+  /** Round first, then clamp, so that rounding can never push a level past a bound. */
+  clamp(x) {
+    return Math.min(this.max, Math.max(this.min, round(x)));
+  }
+  checkStop() {
+    const stop = this.config.stop;
+    if (!stop) return;
+    let reason = null;
+    if (stop.trials !== void 0 && this.trial_count >= stop.trials) reason = "trials";
+    else if (stop.reversals !== void 0 && this.reversals >= stop.reversals) reason = "reversals";
+    else if (stop.consecutive_failures !== void 0 && this._consecutive_failures >= stop.consecutive_failures)
+      reason = "consecutive_failures";
+    else if (stop.failures_at_level !== void 0 && this._failures_at_level >= stop.failures_at_level)
+      reason = "failures_at_level";
+    else if (stop.ceiling !== void 0 && this._ceiling_hits >= stop.ceiling) reason = "ceiling";
+    if (reason) {
+      this._done = true;
+      this._stop_reason = reason;
+    }
+  }
+}
+function isProcedure(x) {
+  return typeof x === "object" && x !== null && typeof x.update === "function";
+}
+class Interleaved {
+  /** Each track is a procedure, or a plain object, which is taken as a staircase config. */
+  constructor(tracks, options = {}) {
+    this._current = null;
+    this._last = -1;
+    /** Whether the track chosen by the last `next()` is still waiting for its `update()`. */
+    this._awaiting_update = false;
+    if (tracks.length === 0) throw new Error("jsPsych.adaptive: need at least one track.");
+    this.order = options.order ?? "random";
+    if (this.order !== "random" && this.order !== "alternate") {
+      throw new Error(`jsPsych.adaptive: unknown order "${this.order}".`);
+    }
+    this.tracks = tracks.map((t) => isProcedure(t) ? t : new Staircase(t));
+  }
+  get done() {
+    return this.tracks.every((t) => t.done);
+  }
+  /** Index of the track chosen by the last call to `next()`, or `null`. */
+  get current_index() {
+    return this._current;
+  }
+  /** The track chosen by the last call to `next()`. */
+  get current() {
+    return this._current === null ? null : this.tracks[this._current];
+  }
+  /**
+   * Choose the track for the next trial among those not yet done and return it. Random choice uses
+   * `Math.random()`, so it follows `jsPsych.randomization.setSeed()`.
+   */
+  next() {
+    const active = this.tracks.map((_, i) => i).filter((i) => !this.tracks[i].done);
+    if (active.length === 0) {
+      throw new Error("jsPsych.adaptive: next() called but all tracks are done.");
+    }
+    let idx;
+    if (this.order === "random") {
+      idx = active[Math.floor(Math.random() * active.length)];
+    } else {
+      idx = active.find((i) => i > this._last) ?? active[0];
+    }
+    this._last = idx;
+    this._current = idx;
+    this._awaiting_update = true;
+    return this.tracks[idx];
+  }
+  /**
+   * Update the track chosen by the last `next()` and return its next level. Throws if `update()`
+   * was already called since the last `next()`.
+   */
+  update(response) {
+    const track = this.current;
+    if (!track) throw new Error("jsPsych.adaptive: call next() before update().");
+    if (!this._awaiting_update) {
+      throw new Error(
+        "jsPsych.adaptive: update() was already called for this trial; call next() first."
+      );
+    }
+    const level = track.update(response);
+    this._awaiting_update = false;
+    return level;
+  }
+  toJSON() {
+    return {
+      procedure: "interleaved",
+      order: this.order,
+      done: this.done,
+      tracks: this.tracks.map((t) => t.toJSON())
+    };
+  }
+}
+function createStaircase(config) {
+  return new Staircase(config);
+}
+function createInterleaved(tracks, options) {
+  return new Interleaved(tracks, options);
+}
+
+var adaptive = /*#__PURE__*/Object.freeze({
+  __proto__: null,
+  Interleaved: Interleaved,
+  Staircase: Staircase,
+  createInterleaved: createInterleaved,
+  createStaircase: createStaircase
 });
 
 class DataColumn {
@@ -747,6 +1065,8 @@ class MultiplayerSession {
     this.connection = connection;
     this.options = options;
     this.identity = identity;
+    /** The backend's clock minus this computer's, in ms, as last reported; 0 when unsynced. */
+    this.clockOffset = 0;
     this.currentStatus = "connected";
     /** Why the session closed; pending and later waits reject with it. */
     this.closeReason = null;
@@ -830,6 +1150,19 @@ class MultiplayerSession {
       throw new TypeError("MultiplayerAPI: randomSeed must be a string.");
     }
     this.rng = new SharedRandom(randomSeed ?? this.sessionId);
+    if (connection.serverTimeOffset !== void 0) {
+      if (typeof connection.serverTimeOffset !== "function") {
+        throw new TypeError("MultiplayerAPI: the connection's serverTimeOffset must be a method.");
+      }
+      const offset = connection.serverTimeOffset();
+      if (!Number.isFinite(offset)) {
+        throw new TypeError(
+          "MultiplayerAPI: the connection's serverTimeOffset() must return a finite number of milliseconds once connect() resolves."
+        );
+      }
+      this.clockOffset = offset;
+    }
+    this.clockSynced = connection.serverTimeOffset !== void 0;
     this.hasBeenAway = identity.epoch > 0;
     this.dropoutTimeout = options.dropoutTimeout === void 0 ? DEFAULT_DROPOUT_TIMEOUT : parseTimeout(options.dropoutTimeout, "dropoutTimeout");
     this.reconnectTimeout = parseTimeout(options.reconnectTimeout, "reconnectTimeout");
@@ -939,6 +1272,26 @@ class MultiplayerSession {
     return this.groupData;
   }
   // ---------------------------------------------------------- randomness
+  /**
+   * The time on the group's shared clock, in ms since 1970. Uses the backend's time when the
+   * adapter reports it, and this computer's clock otherwise. May go backwards when the backend
+   * corrects its estimate; MultiplayerAPI.now() holds still across that, and across sessions.
+   */
+  now() {
+    if (this.clockSynced && !this.isClosed) {
+      let offset;
+      try {
+        offset = this.connection.serverTimeOffset();
+      } catch (e) {
+        console.error("MultiplayerAPI: the adapter's serverTimeOffset() threw", e);
+        offset = NaN;
+      }
+      if (Number.isFinite(offset)) {
+        this.clockOffset = offset;
+      }
+    }
+    return Date.now() + this.clockOffset;
+  }
   random(key) {
     return this.rng.random(key);
   }
@@ -1712,6 +2065,8 @@ class MultiplayerAPI {
     this.connecting = null;
     /** The running trial's scope name, or null between trials. */
     this.trialScope = null;
+    /** The latest time now() returned, kept across sessions so it never goes backwards. */
+    this.lastNow = -Infinity;
     /** The IDs to add to each row of jsPsych's data, or null when not recording them. */
     this.recordedIds = null;
     /**
@@ -1737,6 +2092,13 @@ class MultiplayerAPI {
       trialFinished: () => {
         this.session?.cancelListeners("trial");
         this.trialScope = null;
+      },
+      /**
+       * abortExperiment() was called: end every subscription and wait. A running trial keeps its
+       * scope until its on_finish has run; trialFinished or experimentEnded clears it.
+       */
+      experimentAborted: () => {
+        this.session?.cancelListeners("all");
       },
       /** The experiment finished or was aborted: end every subscription and wait. */
       experimentEnded: () => {
@@ -1766,6 +2128,13 @@ class MultiplayerAPI {
   /** This participant's connection status. Null until connect() resolves; `closed` after disconnect(). */
   get status() {
     return this.session?.status ?? null;
+  }
+  /**
+   * True when now() reads the backend's clock, so it agrees across the group. False until
+   * connect() resolves, and when the adapter can't report the backend's time.
+   */
+  get clockSynced() {
+    return this.session?.clockSynced ?? false;
   }
   /** The session to read from: the latest one, even if it has closed. */
   readable() {
@@ -1948,6 +2317,15 @@ class MultiplayerAPI {
     });
   }
   /**
+   * The current time on the group's shared clock, in ms since 1970, like Date.now(). When
+   * `clockSynced` is true, every participant reads the same time at the same moment, to within
+   * the backend's estimate; otherwise it is this computer's own clock. It never goes backwards.
+   */
+  now() {
+    this.lastNow = Math.max(this.lastNow, this.readable().now());
+    return this.lastNow;
+  }
+  /**
    * A float in [0, 1) that is the same for every participant who asks with the same `key`.
    * Asking again with the same key returns the same value.
    */
@@ -1975,6 +2353,8 @@ class KeyboardListenerAPI {
     this.minimumValidRt = minimumValidRt;
     this.listeners = /* @__PURE__ */ new Set();
     this.heldKeys = /* @__PURE__ */ new Set();
+    this.keyDownTimestamps = /* @__PURE__ */ new Map();
+    this.pendingReleases = /* @__PURE__ */ new Map();
     this.areRootListenersRegistered = false;
     autoBind(this);
     this.registerRootListeners();
@@ -1989,11 +2369,16 @@ class KeyboardListenerAPI {
       if (rootElement) {
         rootElement.addEventListener("keydown", this.rootKeydownListener);
         rootElement.addEventListener("keyup", this.rootKeyupListener);
+        window.addEventListener("blur", this.rootBlurListener);
         this.areRootListenersRegistered = true;
       }
     }
   }
   rootKeydownListener(e) {
+    const physicalKey = this.getPhysicalKey(e);
+    if (!this.keyDownTimestamps.has(physicalKey)) {
+      this.keyDownTimestamps.set(physicalKey, performance.now());
+    }
     for (const listener of [...this.listeners]) {
       listener(e);
     }
@@ -2002,8 +2387,42 @@ class KeyboardListenerAPI {
   toLowerCaseIfInsensitive(string) {
     return this.areResponsesCaseSensitive ? string : string.toLowerCase();
   }
+  /**
+   * identifies physical key of a keyboard event, for matching a keydown event with
+   * its corresponding keyup event, in the case of a change of shift state while
+   * the key is being held.
+   */
+  getPhysicalKey(e) {
+    return e.code || this.toLowerCaseIfInsensitive(e.key);
+  }
   rootKeyupListener(e) {
+    const physicalKey = this.getPhysicalKey(e);
+    for (const [listener, pending] of this.pendingReleases) {
+      if (pending.code === physicalKey) {
+        const pressTimestamp = this.keyDownTimestamps.get(physicalKey);
+        const rt_key_duration = pressTimestamp === void 0 ? null : Math.round(performance.now() - pressTimestamp);
+        this.pendingReleases.delete(listener);
+        pending.callback_function({ key: pending.key, rt: pending.rt, rt_key_duration });
+      }
+    }
+    this.keyDownTimestamps.delete(physicalKey);
     this.heldKeys.delete(this.toLowerCaseIfInsensitive(e.key));
+  }
+  /**
+   * When the window loses focus (`blur`), the browser will not deliver the `keyup` events for keys
+   * that are currently held, which would otherwise leave stale entries in `heldKeys` and
+   * `keyDownTimestamps` (making a key look permanently held) and orphan any pending releases. Treat
+   * the blur as a release of every held key: resolve each pending release with
+   * `rt_key_duration: null`, since the true hold duration cannot be measured once the release is
+   * never observed, then clear the tracked key state.
+   */
+  rootBlurListener() {
+    for (const [listener, pending] of this.pendingReleases) {
+      this.pendingReleases.delete(listener);
+      pending.callback_function({ key: pending.key, rt: pending.rt, rt_key_duration: null });
+    }
+    this.heldKeys.clear();
+    this.keyDownTimestamps.clear();
   }
   isResponseValid(validResponses, allowHeldKey, key) {
     if (!allowHeldKey && this.heldKeys.has(key)) {
@@ -2025,7 +2444,8 @@ class KeyboardListenerAPI {
     audio_context,
     audio_context_start_time,
     allow_held_key = false,
-    minimum_valid_rt = this.minimumValidRt
+    minimum_valid_rt = this.minimumValidRt,
+    wait_for_key_release = false
   }) {
     if (rt_method !== "performance" && rt_method !== "audio") {
       console.log(
@@ -2052,7 +2472,16 @@ class KeyboardListenerAPI {
         if (!persist) {
           this.cancelKeyboardResponse(listener);
         }
-        callback_function({ key: e.key, rt });
+        if (wait_for_key_release) {
+          this.pendingReleases.set(listener, {
+            code: this.getPhysicalKey(e),
+            key: e.key,
+            rt,
+            callback_function
+          });
+        } else {
+          callback_function({ key: e.key, rt });
+        }
       }
     };
     this.listeners.add(listener);
@@ -2060,9 +2489,11 @@ class KeyboardListenerAPI {
   }
   cancelKeyboardResponse(listener) {
     this.listeners.delete(listener);
+    this.pendingReleases.delete(listener);
   }
   cancelAllKeyboardResponses() {
     this.listeners.clear();
+    this.pendingReleases.clear();
   }
   compareKeys(key1, key2) {
     if (typeof key1 !== "string" && key1 !== null || typeof key2 !== "string" && key2 !== null) {
@@ -2096,6 +2527,69 @@ var ParameterType = /* @__PURE__ */ ((ParameterType2) => {
   ParameterType2[ParameterType2["TIMELINE"] = 14] = "TIMELINE";
   return ParameterType2;
 })(ParameterType || {});
+const universalPluginParameters = {
+  /**
+   * Data to add to this trial (key-value pairs)
+   */
+  data: {
+    type: 12 /* OBJECT */,
+    pretty_name: "Data",
+    default: {}
+  },
+  /**
+   * Function to execute when trial begins
+   */
+  on_start: {
+    type: 4 /* FUNCTION */,
+    pretty_name: "On start",
+    default: function() {
+      return;
+    }
+  },
+  /**
+   * Function to execute when trial is finished
+   */
+  on_finish: {
+    type: 4 /* FUNCTION */,
+    pretty_name: "On finish",
+    default: function() {
+      return;
+    }
+  },
+  /**
+   * Function to execute after the trial has loaded
+   */
+  on_load: {
+    type: 4 /* FUNCTION */,
+    pretty_name: "On load",
+    default: function() {
+      return;
+    }
+  },
+  /**
+   * Length of gap between the end of this trial and the start of the next trial
+   */
+  post_trial_gap: {
+    type: 2 /* INT */,
+    pretty_name: "Post trial gap",
+    default: 0
+  },
+  /**
+   * A list of CSS classes to add to the jsPsych display element for the duration of this trial
+   */
+  css_classes: {
+    type: 1 /* STRING */,
+    pretty_name: "Custom CSS classes",
+    default: ""
+  },
+  /**
+   * Options to control simulation mode for the trial.
+   */
+  simulation_options: {
+    type: 13 /* COMPLEX */,
+    default: {}
+  }
+};
 
 class AudioPlayer {
   constructor(src, options = { useWebAudio: false }) {
@@ -3193,16 +3687,16 @@ class TimelineNode {
   }
   /**
    * Retrieves and evaluates the `data` parameter. It is different from other parameters in that
-   * it's properties may be functions that have to be evaluated, and parent nodes' data parameter
-   * properties are merged into the result.
+   * its properties may be functions that have to be evaluated, and parent nodes' data parameter
+   * properties are merged into the result, with child properties taking precedence.
    */
   getDataParameter() {
     const data = this.getParameterValue("data", { recursive: false });
     return {
+      ...this.parent?.getDataParameter(),
       ...Object.fromEntries(
-        typeof data === "object" ? Object.keys(data).map((key) => [key, this.getParameterValue(["data", key])]) : []
-      ),
-      ...this.parent?.getDataParameter()
+        typeof data === "object" && data !== null ? Object.keys(data).map((key) => [key, this.getParameterValue(["data", key])]) : []
+      )
     };
   }
 }
@@ -3244,6 +3738,7 @@ class Trial extends TimelineNode {
   }
   async run() {
     this.status = TimelineNodeStatus.RUNNING;
+    this.dependencies.onTrialPreparing(this);
     this.processParameters();
     this.onStart();
     this.addCssClasses();
@@ -3341,7 +3836,7 @@ class Trial extends TimelineNode {
     for (const [parameterName, shouldParameterBeIncluded] of Object.entries(
       this.getParameterValue("save_trial_parameters") ?? {}
     )) {
-      if (this.pluginInfo.parameters[parameterName]) {
+      if (Object.hasOwn(this.pluginInfo.parameters, parameterName) || Object.hasOwn(universalPluginParameters, parameterName)) {
         if (shouldParameterBeIncluded && !Object.hasOwn(result, parameterName)) {
           let parameterValue = this.trialObject[parameterName];
           if (typeof parameterValue === "function") {
@@ -3596,7 +4091,64 @@ class Trial extends TimelineNode {
     };
     const trialObject = deepCopy(this.description);
     assignParameterValues(trialObject, this.pluginInfo.parameters);
+    const data = this.getParameterValue("data", { recursive: false });
+    if (typeof data === "object" && data !== null) {
+      trialObject.data = Object.fromEntries(
+        Object.keys(data).map((key) => [key, this.getParameterValue(["data", key])])
+      );
+    } else if (data !== void 0) {
+      trialObject.data = data;
+    }
+    this.assignUniversalParameterValues(trialObject);
     this.trialObject = trialObject;
+  }
+  /**
+   * Retrieves and evaluates the `data` parameter for this trial.
+   * If `on_start` modified or added properties to `trial.data`, those modifications
+   * are preserved in the trial's own data contribution, with parent timeline data
+   * merged underneath.
+   */
+  getDataParameter() {
+    let ownData;
+    if (this.trialObject && "data" in this.trialObject) {
+      const data = this.trialObject.data;
+      if (typeof data === "object" && data !== null) {
+        ownData = Object.fromEntries(
+          Object.keys(data).map((key) => {
+            const val = data[key];
+            return [key, typeof val === "function" ? val() : val];
+          })
+        );
+      }
+    } else {
+      const data = this.getParameterValue("data", { recursive: false });
+      if (typeof data === "object" && data !== null) {
+        ownData = Object.fromEntries(
+          Object.keys(data).map((key) => [key, this.getParameterValue(["data", key])])
+        );
+      }
+    }
+    return {
+      ...this.parent?.getDataParameter(),
+      ...ownData
+    };
+  }
+  /**
+   * Evaluates the universal plugin parameters (like `css_classes` or `post_trial_gap`) that are not
+   * defined by the plugin itself and adds their values to the provided trial object. This way,
+   * plugins and the `save_trial_parameters` parameter can access them. Since parameter lookups are
+   * cached, the trial uses the same values when it applies these parameters.
+   */
+  assignUniversalParameterValues(trialObject) {
+    for (const [parameterName, parameterConfig] of Object.entries(universalPluginParameters)) {
+      if (parameterName === "data" || Object.hasOwn(this.pluginInfo.parameters, parameterName)) {
+        continue;
+      }
+      const parameterValue = this.getParameterValue(parameterName, {
+        evaluateFunctions: parameterConfig.type !== ParameterType.FUNCTION
+      });
+      trialObject[parameterName] = parameterValue ?? (parameterName === "post_trial_gap" ? this.dependencies.getDefaultIti() : deepCopy(parameterConfig.default));
+    }
   }
   getLatestNode() {
     return this;
@@ -3843,6 +4395,7 @@ class JsPsych {
   constructor(options) {
     this.turk = turk;
     this.randomization = randomization;
+    this.adaptive = adaptive;
     this.utils = utils;
     // prettier-ignore
     this.citation = {
@@ -3858,8 +4411,10 @@ class JsPsych {
     this.isFileProtocolUsed = false;
     this.finishTrialPromise = new PromiseWrapper();
     this.timelineDependencies = {
-      onTrialStart: (trial) => {
+      onTrialPreparing: (trial) => {
         this.multiplayer[timelineHooks].trialStarted(trial.getMultiplayerScope());
+      },
+      onTrialStart: (trial) => {
         this.options.on_trial_start(trial.trialObject);
         this.getDisplayContainerElement().focus();
         this.getDisplayElement().scrollTop = 0;
@@ -4017,7 +4572,7 @@ class JsPsych {
     this.timeline.abort();
     this.pluginAPI.cancelAllKeyboardResponses();
     this.pluginAPI.clearAllTimeouts();
-    this.multiplayer[timelineHooks].experimentEnded();
+    this.multiplayer[timelineHooks].experimentAborted();
     this.finishTrial(data);
   }
   abortCurrentTimeline() {
@@ -4223,5 +4778,5 @@ function initJsPsych(options) {
   return jsPsych;
 }
 
-export { DataCollection, JsPsych, MultiplayerError, ParameterType, initJsPsych };
+export { DataCollection, Interleaved, JsPsych, MultiplayerError, ParameterType, Staircase, initJsPsych };
 //# sourceMappingURL=index.js.map

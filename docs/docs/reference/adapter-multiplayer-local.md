@@ -79,6 +79,13 @@ Every participant's data is stored together in the browser's `localStorage`, whi
 5 MB per site in most browsers. That is plenty for testing. See
 [How much data you can share](multiplayer-api#how-much-data-you-can-share).
 
+## Shared clock
+
+Every tab runs on one computer and shares its clock, so
+[`jsPsych.multiplayer.now()`](multiplayer-api#shared-clock) agrees exactly across tabs and
+`clockSynced` is `true`. A real study on JATOS or Firebase won't be this precise; see each
+adapter's page.
+
 ## Presence and dropouts
 
 Each open tab records a heartbeat every 2 seconds (`heartbeatIntervalMs`). The other tabs use it

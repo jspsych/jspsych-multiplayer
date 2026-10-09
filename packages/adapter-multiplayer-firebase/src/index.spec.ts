@@ -148,6 +148,26 @@ describe("FirebaseAdapter — connect", () => {
   });
 });
 
+describe("FirebaseAdapter — server time", () => {
+  it("reports .info/serverTimeOffset, and follows re-measurements", async () => {
+    const { backend, connection } = await join(new FakeRtdb(), "me", { serverTimeOffset: -1500 });
+    expect(connection.serverTimeOffset()).toBe(-1500);
+    backend.setServerTimeOffset(-1200);
+    expect(connection.serverTimeOffset()).toBe(-1200);
+  });
+
+  it("gives jsPsych.multiplayer.now() the server's time", async () => {
+    const jsPsych = initJsPsych();
+    const backend = new FakeBackend({ uid: "me", ownsApp: false, serverTimeOffset: 60000 });
+    await jsPsych.multiplayer.connect(makeAdapter(backend));
+    expect(jsPsych.multiplayer.clockSynced).toBe(true);
+    const local = Date.now();
+    expect(jsPsych.multiplayer.now() - local).toBeGreaterThanOrEqual(60000);
+    expect(jsPsych.multiplayer.now() - local).toBeLessThan(61000);
+    await jsPsych.multiplayer.disconnect();
+  });
+});
+
 describe("FirebaseAdapter — cancelling connect()", () => {
   it("rejects without touching the backend when the signal is already aborted", async () => {
     const backend = new FakeBackend();
