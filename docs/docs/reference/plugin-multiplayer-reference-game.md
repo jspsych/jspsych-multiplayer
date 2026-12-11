@@ -220,6 +220,60 @@ A partner who stays connected but stops responding does not end the round. Set `
 so the round can't wait forever, and skip the remaining rounds once a partner is gone, as in the
 example below.
 
+## Coordinated rounds
+
+By default, each player's page times the round on its own. If one page builds the trial late or stalls, the players can end the round differently: one page records a timeout while the other records the matcher's answer. Coordinated rounds prevent this. The matcher's page decides the round, and the two pages wait for each other at every step.
+
+To opt in, pass a `round_coordinator` function that returns a coordinator from `@jspsych-multiplayer/utils`:
+
+```js
+{
+  type: jsPsychMultiplayerReferenceGame,
+  round: 3,
+  partner_id: partnerId,
+  // ...stimuli, targets, role, etc.
+  round_coordinator: (context) =>
+    jsPsychMultiplayerUtils.createRoundCoordinator(context.multiplayer, {
+      ...context,
+      deadlines: { preparation: 30000, response: 60000, receipt: 15000, feedback: 30000, write: 15000 },
+    }),
+}
+```
+
+Load the utils browser bundle before using `jsPsychMultiplayerUtils`, or import `createRoundCoordinator` from `@jspsych-multiplayer/utils` in a bundled experiment. Coordinated rounds need `partner_id`, and a `round` that is a non-negative integer used only once in the session. Both players must use the same deadlines (in ms).
+
+A coordinated round has four steps:
+
+1. **Preparing.** Each page builds the trial and tells the other it is ready. Neither player can chat or answer until both are ready (`deadlines.preparation`).
+2. **Active.** The players chat and the matcher answers. The matcher's page owns the response deadline (`deadlines.response`), so `selection_timeout` and `round_timeout` are not used.
+3. **Result.** The matcher's page commits one result: the matcher's answer, or a timeout, which is scored as an empty answer. The director's page must receive it within `deadlines.receipt`. Both pages score it with `scoring` or `score_function` and show feedback as usual.
+4. **Complete.** Both pages confirm that they finished feedback (`deadlines.feedback`) and that their shared data was saved (`deadlines.write`). Then the trial ends on both pages.
+
+`on_round_state` (optional) is called with the coordinator's state each time it changes, for example to pause your own reminders while `state.phase` is not `"active"`.
+
+If a step misses its deadline, a player leaves, or the connection closes, the round fails and the trial ends. `coordination_failure` records why. If no result was accepted yet, the row has `multiplayer_outcome: "connection_lost"` (or `"cancelled"` when the coordinator was aborted) and no score. If the result was already accepted, the row keeps its score and outcome, so check `coordination_failure` as well as `multiplayer_outcome` when deciding what happens next.
+
+Coordinated rounds add these fields to the data:
+
+| Field                            | Description                                                                                                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `coordination_round_id`          | The round's id, the same for both players.                                                                                                                                                            |
+| `coordination_result`            | The committed result, `{ id, kind, value, rt }`, where `kind` is `"selection"` or `"timeout"`; `null` if none was accepted. `rt` is measured on the matcher's page from the start of the active step. |
+| `coordination_failure`           | `{ reason, phase, reporter }` if the round failed, otherwise `null`.                                                                                                                                  |
+| `coordination_local_submission`  | The matcher's answer as this page sent it; `null` for the director and for timeouts.                                                                                                                  |
+| `coordination_raw_plugin_result` | A copy of `multiplayer_outcome`, `assignment`, `correct`, `n_correct`, `accuracy` and `rt` as the plugin recorded them, kept even if your `on_finish` changes those fields.                           |
+| `coordination_diagnostics`       | Only with `coordination_diagnostics: true` (see below).                                                                                                                                               |
+
+In a coordinated round, `rt` is the matcher's time from the start of the active step.
+
+Limitations:
+
+- Exactly two players, fixed for the round. The matcher's page is the authority: if it stalls, the round fails; the director's page does not take over.
+- Reloading or closing a page fails the round; it is not recovered.
+- Calling `jsPsych.abortExperiment()` during a coordinated round ends the trial before the coordinator saves its fields, so the row has no `coordination_*` values ([#118](https://github.com/jspsych/jspsych-multiplayer/issues/118)).
+
+To investigate timing problems, set `coordination_diagnostics: true` (default `false`). The row then gets a `coordination_diagnostics` object with this page's timing events: visibility changes, when the result was accepted, and when the feedback timer was scheduled and fired. Pass `diagnostics: true` to `createRoundCoordinator` as well to include the coordinator's own events, such as write confirmations and gaps in its timer. Each list keeps the last 128 events. Diagnostics are recorded on this page only and do not change any deadline. See [`examples/reference-game-coordinated.html`](https://github.com/jspsych/jspsych-multiplayer/blob/main/examples/reference-game-coordinated.html) for a two-tab demo.
+
 ## Example
 
 A six-round game with one target per round. A [`multiplayer-role`](plugin-multiplayer-role) trial
