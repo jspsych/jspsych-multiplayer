@@ -76,20 +76,22 @@ timeline.push({
 
 When the wait ends early, the trial still shows and records the outcome among those who did
 choose. Check `multiplayer_outcome` in `on_finish`; [Handling dropouts](../guides/handling-dropouts)
-has patterns for that. The counts include a choice from a participant who chose and then left. If
+has patterns for that. Participants who left before the wait ended are not counted; see
+[How choices are counted](#how-choices-are-counted). If
 the experiment ends or is aborted while the trial is waiting, it stops quietly: `on_timeout` isn't
 called and no data is recorded.
 
 ## How choices are counted
 
 When a participant chooses, the plugin merges `{ choice: { index, label } }` into their part of
-the trial's shared data. The trial counts participants who have a valid choice there and have not
-left the session.
+the trial's shared data. The wait ends once `expected_players` participants who haven't left
+have chosen in this trial. The outcome counts the same participants: a participant who chose
+and then left before the wait ended is not included.
 
 ## Across trials
 
 Each trial has its own part of the shared data, so a choice made in an earlier trial doesn't
-count toward a later one (see [How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)).
+count toward a later one unless the two trials have the same `multiplayer_scope` (see [How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)).
 To use a round's result later, read it from the trial's jsPsych data (`choices_by_player`,
 `winner`, …).
 

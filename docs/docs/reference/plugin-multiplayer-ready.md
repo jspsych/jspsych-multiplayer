@@ -75,9 +75,10 @@ trial and haven't left the session.
 ## Across trials
 
 Each ready trial has its own part of the shared data, so readiness in one doesn't carry over
-to the next (see [How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)).
-Values written with `write_data` stay in this trial's part of the shared data. To use one in a later trial, such as a
-display name, save it in the trial's data in `on_finish`, or write it to the session's shared
+to the next unless the two trials have the same `multiplayer_scope` (see
+[How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)). Values written with
+`write_data` stay in this trial's part of the shared data. To use one in a later trial, such as
+a display name, save it in the trial's data in `on_finish`, or write it to the session's shared
 data, which lasts the whole session:
 
 ```js

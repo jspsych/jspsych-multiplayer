@@ -8,8 +8,8 @@ description: The shared data every multiplayer trial reads and writes, who can w
 # How it works
 
 Every multiplayer trial reads and writes one shared object. This page explains who can write
-it, how it is divided between trials, how the group tracks who is still connected, and what the
-multiplayer API does not do.
+it, how it is divided between trials, how the group tracks who is still connected, how
+participants get the same random values and time, and what jsPsych Multiplayer does not do.
 
 ## The shared data
 
@@ -117,20 +117,23 @@ The two kinds handle departures differently; see [Handling dropouts](handling-dr
 
 ## Shared randomness and the shared clock
 
-Neither of these needs any participant to write to the shared data:
+Each browser computes these values itself:
 
 - **Random values.** `jsPsych.multiplayer.random()`, `randomInt()`, `shuffle()` and `sample()`
-  give every participant in the group the same result for the same key, so the group can agree
-  on a condition or a stimulus order. Each group gets different values, because they are seeded
-  with the group's session ID. `Math.random()` and `jsPsych.randomization` still give each
-  participant different values. See
+  give every participant in the group the same result when they make the same call with the
+  same key, for example to pick the group's condition or stimulus order. By default each group
+  gets different values, because they are seeded with the group's session ID; pass the same
+  `randomSeed` to `connect()` to give every group the same values. `Math.random()` and
+  `jsPsych.randomization` are not shared between participants. See
   [Shared randomness](../reference/multiplayer-api#shared-randomness).
-- **The time.** `jsPsych.multiplayer.now()` reads a clock the whole group shares, for deadlines
-  and anything else that runs on a schedule. With Firebase and the local adapter, `now()`
-  agrees closely across the group; with JATOS, it is each computer's own clock, which can be
-  seconds off. See the [comparison of backends](choosing-a-backend#at-a-glance).
+- **The time.** `jsPsych.multiplayer.now()` gives the time to measure deadlines against. With
+  Firebase it reads Firebase's server time, and with the local adapter every tab reads the same
+  computer's clock. With JATOS it is each participant's own computer clock, which may be set
+  wrong; `clockSynced` is `false` there. To share a deadline, one participant writes a start
+  time from `now()` and the others compute from it. See
+  [Shared clock](../reference/multiplayer-api#shared-clock).
 
-## What it does not do
+## What jsPsych Multiplayer does not do
 
 - **It does not recruit participants.** Getting several people to arrive at the same time is
   up to your recruitment platform. The plugins take over once they have arrived, with a lobby

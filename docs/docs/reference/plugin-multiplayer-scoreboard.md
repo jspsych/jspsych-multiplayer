@@ -82,8 +82,9 @@ and are listed in order of participant ID, so every participant sees the rows in
 
 Each scoreboard trial shares scores in its own part of the shared data (see
 [How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)), so scores reported to
-an earlier board don't count toward a later one. Scores come from each participant's own
-jsPsych data, not from the shared data.
+an earlier board don't count toward a later one unless the two trials have the same
+`multiplayer_scope`. Each participant's score is the value of the `score` parameter, for
+example a total calculated from their own jsPsych data.
 
 ### Names from earlier trials
 
