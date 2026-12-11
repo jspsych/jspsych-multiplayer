@@ -122,7 +122,7 @@ Style the warning with the `jspsych-extension-presence-check` classes (`-card`, 
 
 ## Testing
 
-The timing logic is `createPresenceMonitor` (also a static on the extension class), which has no DOM and takes its clock as `now`, so it can be driven with a fake clock. See `src/monitor.spec.ts`.
+The timing logic is `createPresenceMonitor` in `src/monitor.ts`, which has no DOM and takes its clock as `now`, so it can be driven with a fake clock. See `src/monitor.spec.ts`.
 
 ## Author / Citation
 

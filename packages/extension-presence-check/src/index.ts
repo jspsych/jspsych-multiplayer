@@ -9,7 +9,7 @@ import {
   createPresenceMonitor,
 } from "./monitor";
 
-// Types only: the build exports just the extension, which carries `createPresenceMonitor` as a static.
+// Types only: the build exports just the extension.
 export type { DismissedBy, PresenceEvent, PresenceOutcome, PresenceSummary } from "./monitor";
 
 /** The participant's inputs, as `activity_inputs` and `dismiss_inputs` name them. */
@@ -212,7 +212,6 @@ interface TrialState {
  */
 class PresenceCheckExtension implements JsPsychExtension {
   static info = info;
-  static createPresenceMonitor = createPresenceMonitor;
 
   private defaults: Partial<PresenceCheckParams> = {};
   private misses = 0;
