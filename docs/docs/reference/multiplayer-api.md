@@ -58,10 +58,10 @@ without an answer from an earlier round satisfying a new wait.
 - **The session scope** holds data that lasts the whole session, such as a nickname or a
   role. Pass `{ scope: "session" }` to use it during a trial. Outside a trial, calls use the
   session scope by default: code before `jsPsych.run()`, `on_timeline_start` and
-  `on_timeline_finish`, `conditional_function` and `loop_function`, the experiment's
-  `on_finish`, and dynamic parameters (functions used as trial parameters, which run just
-  before the trial starts). The trial scope starts when the trial's `on_start` runs and lasts
-  until its `on_finish` has finished.
+  `on_timeline_finish`, `conditional_function` and `loop_function`, and the experiment's
+  `on_finish`. The trial scope starts before the trial's dynamic parameters (functions used as
+  trial parameters) are evaluated, so they, `on_start`, `on_load`, and the plugin all use it,
+  and it lasts until the trial's `on_finish` has finished.
 - **`{ scope: "trial" }`** insists on the current trial's scope. It throws a `TypeError`
   outside a trial.
 
@@ -147,6 +147,7 @@ await jsPsych.run(timeline);
 When the experiment ends, or `abortExperiment()` is called, every subscription is removed and
 every pending wait rejects with a `cancelled` error. This happens before the experiment's
 `on_finish` runs, and the connection stays open, so `on_finish` can still write final data.
+A trial that `abortExperiment()` ends still runs its own `on_finish` in its trial scope.
 
 ## How much data you can share
 
