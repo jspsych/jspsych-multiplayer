@@ -68,13 +68,12 @@ Direct `jsPsych.abortExperiment()` calls finish the trial before the coordinator
 asynchronous cancellation handler can save its fields, including any accepted
 result. Preserving data for that path needs an experiment cancellation wrapper
 that aborts the active coordinator first (pending regression validation), or a
-synchronous core lifecycle hook. See the [cancellation limitation](../../ROUND-COORDINATION.md#direct-experiment-cancellation-limitation).
+synchronous core lifecycle hook. See [issue #118](https://github.com/jspsych/jspsych-multiplayer/issues/118).
 
 The public hooks directly invoke result, feedback and cleanup paths. No authority replacement,
 transparent reload or closed-page row recovery is supported. The prior Hawkins archive remains
 the unchanged comparison packet; this public prototype needs new browser/JATOS validation.
-See [the local review example](../../examples/reference-game-coordinated.html) and
-[design/acceptance record](../../ROUND-COORDINATION.md).
+See [the local review example](../../examples/reference-game-coordinated.html).
 
 `coordination_diagnostics: true` (BOOL, default false) adds a local diagnostic object to the saved
 row. It records initial visibility, visibility/page lifecycle events, result acceptance, receipt
