@@ -39,6 +39,12 @@ export class MemoryHub {
   roster: string[] | null = null;
 
   /**
+   * Set to make connections report the backend's time: how far it is ahead of Date.now(), in ms.
+   * Null (the default) leaves serverTimeOffset() out, as a backend without a clock does.
+   */
+  serverTimeOffset: number | null = null;
+
+  /**
    * Seal the group with these members, as a backend that forms groups does.
    * Until then, connections report a forming group of everyone connected.
    */
@@ -128,12 +134,17 @@ export class MemoryConnection implements MultiplayerConnection {
 
   readonly sessionId: string;
 
+  serverTimeOffset?: () => number;
+
   constructor(
     readonly hub: MemoryHub,
     readonly participantId: string,
     readonly options: AdapterConnectOptions,
   ) {
     this.sessionId = hub.sessionId;
+    if (hub.serverTimeOffset !== null) {
+      this.serverTimeOffset = () => hub.serverTimeOffset!;
+    }
   }
 
   /** Store data on the hub and broadcast it, as a confirmed push does. */

@@ -9,7 +9,7 @@
     <script src="jatos.js"></script>
     <!-- jsPsych core MUST carry the multiplayer API (jsPsych#3694). The published `jspsych` on
          unpkg does not yet, so this loads it as a placeholder — swap in a build of #3694 to run. -->
-    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@1e77da41966f22832ee0d133d137d81b3e50639a/packages/jspsych/dist/index.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/dist/index.browser.min.js"></script>
     <script src="https://unpkg.com/@jspsych/plugin-call-function"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response"></script>
@@ -21,7 +21,7 @@
          convenience, but see the security note in the header comment below. -->
     <script src="protocol.js"></script>
     <script src="questions.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@1e77da41966f22832ee0d133d137d81b3e50639a/packages/jspsych/css/jspsych.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/css/jspsych.css" />
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: sans-serif; background: #0f2b38; color: #fff; min-height: 100vh; }
@@ -258,7 +258,7 @@
           revealScheduled = false;
           const endTime = state.questionStartTime + state.questionDurationMs;
           countdownInterval = setInterval(() => {
-            const secondsLeft = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+            const secondsLeft = Math.max(0, Math.ceil((endTime - multiplayer.now()) / 1000));
             const display = document.getElementById("timerDisplay");
             if (display) display.textContent = secondsLeft;
             if (secondsLeft <= 0) {
@@ -353,7 +353,7 @@
           await multiplayer.update({
             phase: PHASES.QUESTION, questionIndex: index,
             questionPrompt: question.prompt, questionChoices: question.choices,
-            questionStartTime: Date.now(), questionDurationMs: QUESTION_DURATION_MS,
+            questionStartTime: multiplayer.now(), questionDurationMs: QUESTION_DURATION_MS,
             correctChoice: undefined, // hide the previous question's answer
             step: phaseStep(index, PHASES.QUESTION),
           });

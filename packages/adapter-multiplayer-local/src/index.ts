@@ -230,6 +230,11 @@ class LocalConnection implements MultiplayerConnection {
     return this.readPresent();
   }
 
+  /** Every tab runs on this computer, so they already share its clock. */
+  serverTimeOffset(): number {
+    return 0;
+  }
+
   async push(data: Record<string, unknown>): Promise<void> {
     if (this.closed) {
       throw new Error("LocalAdapter: push() called after disconnect().");

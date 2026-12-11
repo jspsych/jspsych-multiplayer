@@ -184,8 +184,8 @@ declare abstract class TimelineNode {
     getParameterValue(parameterPath: string | string[], options?: GetParameterValueOptions): any;
     /**
      * Retrieves and evaluates the `data` parameter. It is different from other parameters in that
-     * it's properties may be functions that have to be evaluated, and parent nodes' data parameter
-     * properties are merged into the result.
+     * its properties may be functions that have to be evaluated, and parent nodes' data parameter
+     * properties are merged into the result, with child properties taking precedence.
      */
     getDataParameter(): Record<string, any> | undefined;
 }
@@ -299,6 +299,20 @@ declare class Trial extends TimelineNode {
      * sets default values for optional parameters.
      */
     private processParameters;
+    /**
+     * Retrieves and evaluates the `data` parameter for this trial.
+     * If `on_start` modified or added properties to `trial.data`, those modifications
+     * are preserved in the trial's own data contribution, with parent timeline data
+     * merged underneath.
+     */
+    getDataParameter(): Record<string, any> | undefined;
+    /**
+     * Evaluates the universal plugin parameters (like `css_classes` or `post_trial_gap`) that are not
+     * defined by the plugin itself and adds their values to the provided trial object. This way,
+     * plugins and the `save_trial_parameters` parameter can access them. Since parameter lookups are
+     * cached, the trial uses the same values when it applies these parameters.
+     */
+    private assignUniversalParameterValues;
     getLatestNode(): this;
     getActiveTimelineByName(name: string): Timeline | undefined;
 }
@@ -425,6 +439,10 @@ declare enum TimelineNodeStatus {
  */
 interface TimelineNodeDependencies {
     /**
+     * Called when a trial begins, before its parameters are evaluated.
+     */
+    onTrialPreparing: (trial: Trial) => void;
+    /**
      * Called at the start of a trial, prior to invoking the plugin's trial method.
      */
     onTrialStart: (trial: Trial) => void;
@@ -481,6 +499,266 @@ interface TimelineNodeDependencies {
     clearAllTimeouts: () => void;
 }
 type TrialResult = Record<string, any>;
+
+/**
+ * Adaptive procedures. Pure logic: no DOM, no timing.
+ *
+ * The only source of randomness is `Math.random()` (used by interleaved tracks to choose the next
+ * track). `jsPsych.randomization.setSeed()` replaces `Math.random()`, so seeding makes the track
+ * order reproducible.
+ */
+/**
+ * What every adaptive procedure provides, so that procedures can be interleaved and saved the same
+ * way. `Level` is what the procedure asks you to present (a number for a staircase) and
+ * `Response` is what `update()` takes (`true`/`false` for a staircase).
+ *
+ * A procedure's state must depend only on its config, the sequence of responses passed to
+ * `update()`, and `Math.random()` (which `jsPsych.randomization.setSeed()` controls).
+ */
+interface AdaptiveProcedure<Level = number, Response = boolean> {
+    /** The kind of procedure, e.g. `'staircase'`. Also included in `toJSON()`. */
+    readonly procedure: string;
+    /** Optional name, e.g. to tell interleaved tracks apart. */
+    readonly label?: string;
+    /** What to present on the next trial. */
+    readonly level: Level;
+    /** `true` once the procedure has ended. */
+    readonly done: boolean;
+    /** Why the procedure ended, or `null` while it is running. */
+    readonly stop_reason: string | null;
+    /** Number of calls to `update()` so far. */
+    readonly trial_count: number;
+    /** Record the response to the trial presented at `level` and return the next level. */
+    update(response: Response): Level;
+    /**
+     * The procedure's current best estimate of the level it is tracking (e.g. a threshold), or
+     * `null` if it has none yet. Optional: a procedure that only adjusts a level can leave it out.
+     * Implementations may accept a procedure-specific options object.
+     */
+    estimate?(): Level | null;
+    /** Plain-object snapshot for saving in the data. */
+    toJSON(): AdaptiveSnapshot;
+}
+/** The fields every `toJSON()` snapshot has. Each procedure adds its own. */
+interface AdaptiveSnapshot {
+    procedure: string;
+    label: string | null;
+    done: boolean;
+    stop_reason: string | null;
+    trial_count: number;
+    [key: string]: unknown;
+}
+type StepSize = number | {
+    up: number;
+    down: number;
+};
+interface StaircaseStopRules {
+    /** Stop after this many calls to `update()`. */
+    trials?: number;
+    /** Stop after this many reversals. */
+    reversals?: number;
+    /** Stop after this many consecutive incorrect responses (at any level). */
+    consecutive_failures?: number;
+    /** Stop after this many incorrect responses since the level last changed. */
+    failures_at_level?: number;
+    /**
+     * Stop after this many correct responses at the hardest level: the bound that correct responses
+     * move toward (`max` with `correct_moves: 'up'`, `min` with `'down'`). Counted since the level
+     * last reached that bound. Requires that bound to be finite.
+     */
+    ceiling?: number;
+}
+interface StaircaseConfig {
+    /** Level of the first trial. */
+    start_level: number;
+    /**
+     * Number of consecutive responses needed to move the level up one step. These are incorrect
+     * responses with the default `correct_moves: 'down'`, and correct responses with
+     * `correct_moves: 'up'`. Default 1. `null` (or `Infinity`) means the level never moves up.
+     */
+    up?: number | null;
+    /**
+     * Number of consecutive responses needed to move the level down one step. These are correct
+     * responses with the default `correct_moves: 'down'`, and incorrect responses with
+     * `correct_moves: 'up'`. Default 1. `null` (or `Infinity`) means the level never moves down.
+     */
+    down?: number | null;
+    /**
+     * Which way correct responses move the level. `'down'` (default) is the psychophysics
+     * convention, where the level is stimulus intensity and correct responses make the task harder
+     * by lowering it. Use `'up'` when a higher level is harder (stop-signal delay, list length), so
+     * that correct responses raise the level. `up`, `down` and `step_size` always refer to the
+     * direction the level moves.
+     */
+    correct_moves?: "down" | "up";
+    /**
+     * Step magnitude. A number, or `{ up, down }` with the (positive) size of a move that raises and
+     * a move that lowers the level, whichever response caused the move. Default 1.
+     */
+    step_size?: StepSize;
+    /**
+     * Step sizes indexed by the number of reversals so far (entry 0 is used until the first
+     * reversal, entry 1 after it, ...). The last entry is used from then on. Overrides `step_size`.
+     */
+    step_sizes?: StepSize[];
+    /**
+     * `[min, max]`. Levels are clamped to this range. `null` (or `-Infinity`/`Infinity`) means no
+     * bound on that side. Default `[null, null]`.
+     */
+    bounds?: [number | null, number | null];
+    stop?: StaircaseStopRules;
+    /** Optional label, copied into `toJSON()` and `history` (useful for interleaved tracks). */
+    label?: string;
+}
+interface StaircaseHistoryEntry {
+    /** 1-based index of this update. */
+    trial: number;
+    /** The level that was presented on this trial. */
+    level: number;
+    correct: boolean;
+    /** The level after this update. */
+    next_level: number;
+    /** Whether this update caused a reversal. */
+    reversal: boolean;
+}
+interface StaircaseEstimateOptions {
+    /** Average this many of the most recent reversal levels. Default: all reversals. */
+    last_n_reversals?: number;
+}
+declare class Staircase implements AdaptiveProcedure<number, boolean> {
+    readonly procedure = "staircase";
+    private readonly config;
+    /** Run of correct responses needed to move the level in the `correct_moves` direction. */
+    private readonly n_correct;
+    /** Run of incorrect responses needed to move the level the other way. */
+    private readonly n_incorrect;
+    private readonly correct_moves;
+    private readonly steps;
+    private readonly min;
+    private readonly max;
+    private _level;
+    private _history;
+    private _reversal_levels;
+    private _last_move;
+    private _correct_run;
+    private _incorrect_run;
+    private _failures_at_level;
+    private _ceiling_hits;
+    private _consecutive_failures;
+    private _done;
+    private _stop_reason;
+    constructor(input: StaircaseConfig);
+    /** The level to present on the next trial. */
+    get level(): number;
+    get done(): boolean;
+    /** Why the procedure ended, or `null` while it is running. */
+    get stop_reason(): string;
+    get label(): string;
+    get reversals(): number;
+    /** Levels at which reversals occurred, in order. */
+    get reversal_levels(): number[];
+    get trial_count(): number;
+    get history(): StaircaseHistoryEntry[];
+    /**
+     * Record whether the response to the trial presented at `level` was correct and return the next
+     * level. Throws if `correct` is not a boolean or if the procedure is already `done`.
+     */
+    update(correct: boolean): number;
+    /**
+     * The staircase's estimate of the level it is tracking: the mean level of the last
+     * `last_n_reversals` reversals (all reversals if omitted or if fewer have occurred). Returns
+     * `null` if there has been no reversal.
+     */
+    estimate(options?: StaircaseEstimateOptions): number | null;
+    toJSON(): {
+        procedure: string;
+        label: string;
+        config: StaircaseConfig;
+        level: number;
+        done: boolean;
+        stop_reason: string;
+        trial_count: number;
+        reversals: number;
+        reversal_levels: number[];
+        estimate: number;
+        history: StaircaseHistoryEntry[];
+    };
+    /** The bound that correct responses move toward. */
+    private get hardest();
+    private currentStep;
+    /** Round first, then clamp, so that rounding can never push a level past a bound. */
+    private clamp;
+    private checkStop;
+}
+interface InterleavedOptions {
+    /** `'random'` (default) picks a random unfinished track; `'alternate'` cycles in order. */
+    order?: "random" | "alternate";
+}
+/** Any adaptive procedure, whatever its level and response types. */
+type AnyProcedure = AdaptiveProcedure<any, any>;
+type LevelOf<T> = T extends AdaptiveProcedure<infer L, any> ? L : never;
+type ResponseOf<T> = T extends AdaptiveProcedure<any, infer R> ? R : never;
+/**
+ * Runs several adaptive procedures ("tracks") together and chooses which one to use on each trial.
+ * The tracks can be of different kinds.
+ */
+declare class Interleaved<T extends AnyProcedure = Staircase> {
+    readonly tracks: T[];
+    private readonly order;
+    private _current;
+    private _last;
+    /** Whether the track chosen by the last `next()` is still waiting for its `update()`. */
+    private _awaiting_update;
+    /** Each track is a procedure, or a plain object, which is taken as a staircase config. */
+    constructor(tracks: (T | StaircaseConfig)[], options?: InterleavedOptions);
+    get done(): boolean;
+    /** Index of the track chosen by the last call to `next()`, or `null`. */
+    get current_index(): number;
+    /** The track chosen by the last call to `next()`. */
+    get current(): T | null;
+    /**
+     * Choose the track for the next trial among those not yet done and return it. Random choice uses
+     * `Math.random()`, so it follows `jsPsych.randomization.setSeed()`.
+     */
+    next(): T;
+    /**
+     * Update the track chosen by the last `next()` and return its next level. Throws if `update()`
+     * was already called since the last `next()`.
+     */
+    update(response: ResponseOf<T>): LevelOf<T>;
+    toJSON(): {
+        procedure: string;
+        order: "random" | "alternate";
+        done: boolean;
+        tracks: AdaptiveSnapshot[];
+    };
+}
+declare function createStaircase(config: StaircaseConfig): Staircase;
+/**
+ * Interleave several adaptive procedures. Each track is a procedure (e.g. from `createStaircase()`)
+ * or a plain object, which is taken as a staircase config.
+ */
+declare function createInterleaved(tracks: StaircaseConfig[], options?: InterleavedOptions): Interleaved<Staircase>;
+declare function createInterleaved<T extends AnyProcedure>(tracks: T[], options?: InterleavedOptions): Interleaved<T>;
+declare function createInterleaved<T extends AnyProcedure = Staircase>(tracks: (T | StaircaseConfig)[], options?: InterleavedOptions): Interleaved<T | Staircase>;
+
+type adaptive_AdaptiveProcedure<Level = number, Response = boolean> = AdaptiveProcedure<Level, Response>;
+type adaptive_AdaptiveSnapshot = AdaptiveSnapshot;
+type adaptive_Interleaved<T extends AnyProcedure = Staircase> = Interleaved<T>;
+declare const adaptive_Interleaved: typeof Interleaved;
+type adaptive_InterleavedOptions = InterleavedOptions;
+type adaptive_Staircase = Staircase;
+declare const adaptive_Staircase: typeof Staircase;
+type adaptive_StaircaseConfig = StaircaseConfig;
+type adaptive_StaircaseEstimateOptions = StaircaseEstimateOptions;
+type adaptive_StaircaseHistoryEntry = StaircaseHistoryEntry;
+type adaptive_StaircaseStopRules = StaircaseStopRules;
+type adaptive_StepSize = StepSize;
+declare const adaptive_createInterleaved: typeof createInterleaved;
+declare const adaptive_createStaircase: typeof createStaircase;
+declare namespace adaptive {
+  export { type adaptive_AdaptiveProcedure as AdaptiveProcedure, type adaptive_AdaptiveSnapshot as AdaptiveSnapshot, adaptive_Interleaved as Interleaved, type adaptive_InterleavedOptions as InterleavedOptions, adaptive_Staircase as Staircase, type adaptive_StaircaseConfig as StaircaseConfig, type adaptive_StaircaseEstimateOptions as StaircaseEstimateOptions, type adaptive_StaircaseHistoryEntry as StaircaseHistoryEntry, type adaptive_StaircaseStopRules as StaircaseStopRules, type adaptive_StepSize as StepSize, adaptive_createInterleaved as createInterleaved, adaptive_createStaircase as createStaircase };
+}
 
 declare class DataColumn {
     values: any[];
@@ -716,6 +994,15 @@ interface MultiplayerConnection {
      * succeeds. Omit the method when the backend can't seal groups, rather than throwing.
      */
     sealGroup?(): Promise<void>;
+    /**
+     * Optional. How far the backend's clock is ahead of this computer's `Date.now()`, in ms
+     * (negative when it is behind). The API adds it to `Date.now()` so that
+     * `jsPsych.multiplayer.now()` reads the same time for every participant. Return a finite number
+     * from the moment connect() resolves; the API calls it whenever now() is called, so keep the
+     * value cached and update it when the backend re-estimates it. Omit the method when the backend
+     * can't report its time.
+     */
+    serverTimeOffset?(): number;
     /** Close the channel cleanly. The API calls it once, and doesn't use the connection afterward. */
     disconnect(): Promise<void>;
 }
@@ -826,6 +1113,8 @@ declare class MultiplayerAPI {
     private connecting;
     /** The running trial's scope name, or null between trials. */
     private trialScope;
+    /** The latest time now() returned, kept across sessions so it never goes backwards. */
+    private lastNow;
     /** The IDs to add to each row of jsPsych's data, or null when not recording them. */
     private recordedIds;
     /**
@@ -845,6 +1134,11 @@ declare class MultiplayerAPI {
     get restarted(): boolean;
     /** This participant's connection status. Null until connect() resolves; `closed` after disconnect(). */
     get status(): ConnectionStatus | null;
+    /**
+     * True when now() reads the backend's clock, so it agrees across the group. False until
+     * connect() resolves, and when the adapter can't report the backend's time.
+     */
+    get clockSynced(): boolean;
     /** The session to read from: the latest one, even if it has closed. */
     private readable;
     /** The session to write to, which must still be open. */
@@ -896,6 +1190,12 @@ declare class MultiplayerAPI {
      */
     wait(condition: (data: GroupSessionData, presence: PresenceData, group: GroupState) => boolean, options?: WaitOptions): Promise<GroupSessionData>;
     /**
+     * The current time on the group's shared clock, in ms since 1970, like Date.now(). When
+     * `clockSynced` is true, every participant reads the same time at the same moment, to within
+     * the backend's estimate; otherwise it is this computer's own clock. It never goes backwards.
+     */
+    now(): number;
+    /**
      * A float in [0, 1) that is the same for every participant who asks with the same `key`.
      * Asking again with the same key returns the same value.
      */
@@ -914,6 +1214,11 @@ declare class MultiplayerAPI {
         trialEnded: () => void;
         /** The trial's on_finish has run; later calls use the session scope. */
         trialFinished: () => void;
+        /**
+         * abortExperiment() was called: end every subscription and wait. A running trial keeps its
+         * scope until its on_finish has run; trialFinished or experimentEnded clears it.
+         */
+        experimentAborted: () => void;
         /** The experiment finished or was aborted: end every subscription and wait. */
         experimentEnded: () => void;
         /** Properties to add to a trial's data row, or null for none. */
@@ -932,6 +1237,7 @@ interface GetKeyboardResponseOptions {
     audio_context_start_time?: number;
     allow_held_key?: boolean;
     minimum_valid_rt?: number;
+    wait_for_key_release?: boolean;
 }
 declare class KeyboardListenerAPI {
     private getRootElement;
@@ -940,6 +1246,8 @@ declare class KeyboardListenerAPI {
     constructor(getRootElement: () => Element | undefined, areResponsesCaseSensitive?: boolean, minimumValidRt?: number);
     private listeners;
     private heldKeys;
+    private keyDownTimestamps;
+    private pendingReleases;
     private areRootListenersRegistered;
     /**
      * If not previously done and `this.getRootElement()` returns an element, adds the root key
@@ -948,9 +1256,24 @@ declare class KeyboardListenerAPI {
     private registerRootListeners;
     private rootKeydownListener;
     private toLowerCaseIfInsensitive;
+    /**
+     * identifies physical key of a keyboard event, for matching a keydown event with
+     * its corresponding keyup event, in the case of a change of shift state while
+     * the key is being held.
+     */
+    private getPhysicalKey;
     private rootKeyupListener;
+    /**
+     * When the window loses focus (`blur`), the browser will not deliver the `keyup` events for keys
+     * that are currently held, which would otherwise leave stale entries in `heldKeys` and
+     * `keyDownTimestamps` (making a key look permanently held) and orphan any pending releases. Treat
+     * the blur as a release of every held key: resolve each pending release with
+     * `rt_key_duration: null`, since the true hold duration cannot be measured once the release is
+     * never observed, then clear the tracked key state.
+     */
+    private rootBlurListener;
     private isResponseValid;
-    getKeyboardResponse({ callback_function, valid_responses, rt_method, persist, audio_context, audio_context_start_time, allow_held_key, minimum_valid_rt, }: GetKeyboardResponseOptions): KeyboardListener;
+    getKeyboardResponse({ callback_function, valid_responses, rt_method, persist, audio_context, audio_context_start_time, allow_held_key, minimum_valid_rt, wait_for_key_release, }: GetKeyboardResponseOptions): KeyboardListener;
     cancelKeyboardResponse(listener: KeyboardListener): void;
     cancelAllKeyboardResponses(): void;
     compareKeys(key1: string | null, key2: string | null): boolean;
@@ -1250,6 +1573,7 @@ declare class ProgressBar {
 declare class JsPsych {
     turk: typeof turk;
     randomization: typeof randomization;
+    adaptive: typeof adaptive;
     utils: typeof utils;
     data: JsPsychData;
     multiplayer: MultiplayerAPI;
@@ -1337,4 +1661,4 @@ declare class JsPsych {
  */
 declare function initJsPsych(options?: any): JsPsych;
 
-export { type AdapterConnectOptions, type ConnectOptions, type ConnectionStatus, DataCollection, type GroupSessionData, type GroupState, type GroupWaitOptions, JsPsych, type JsPsychExtension, type JsPsychExtensionInfo, type JsPsychPlugin, type MultiplayerAdapter, type MultiplayerConnection, MultiplayerError, type MultiplayerErrorCode, ParameterType, type PluginInfo, type PresenceData, type PresenceStatus, type ScopeOptions, type SessionListener, type SubscribeOptions, type TrialType, type Unsubscribe, type WaitOptions, initJsPsych };
+export { type AdapterConnectOptions, type AdaptiveProcedure, type AdaptiveSnapshot, type ConnectOptions, type ConnectionStatus, DataCollection, type GroupSessionData, type GroupState, type GroupWaitOptions, Interleaved, type InterleavedOptions, JsPsych, type JsPsychExtension, type JsPsychExtensionInfo, type JsPsychPlugin, type MultiplayerAdapter, type MultiplayerConnection, MultiplayerError, type MultiplayerErrorCode, ParameterType, type PluginInfo, type PresenceData, type PresenceStatus, type ScopeOptions, type SessionListener, Staircase, type StaircaseConfig, type StaircaseEstimateOptions, type StaircaseHistoryEntry, type StaircaseStopRules, type StepSize, type SubscribeOptions, type TrialType, type Unsubscribe, type WaitOptions, initJsPsych };

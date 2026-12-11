@@ -125,6 +125,15 @@ class RealBackend implements FirebaseBackend {
     return () => off(infoRef, "value", listener);
   }
 
+  onServerTimeOffset(cb: (offset: number) => void): Unsubscribe {
+    const infoRef = ref(this.db, ".info/serverTimeOffset");
+    const listener = onValue(infoRef, (snap) => {
+      const offset: unknown = snap.val();
+      if (typeof offset === "number" && Number.isFinite(offset)) cb(offset);
+    });
+    return () => off(infoRef, "value", listener);
+  }
+
   goOffline(): void {
     goOffline(this.db);
     // Tear down the dedicated app we created so a re-connect can cleanly re-initialize.

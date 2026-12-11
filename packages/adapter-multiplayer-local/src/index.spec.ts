@@ -314,6 +314,18 @@ describe("LocalAdapter with jsPsych.multiplayer", () => {
     expect(a.multiplayer.get("bob")).toEqual({ ready: true });
     await a.multiplayer.disconnect();
   });
+
+  test("tabs share this computer's clock, so now() counts as synced", async () => {
+    const { openTab } = makeBrowser();
+    const a = initJsPsych();
+    await a.multiplayer.connect(openTab({ participantId: "alice" }));
+    expect(a.multiplayer.clockSynced).toBe(true);
+    const before = Date.now();
+    const now = a.multiplayer.now();
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(now).toBeLessThanOrEqual(Date.now());
+    await a.multiplayer.disconnect();
+  });
 });
 
 describe("LocalAdapter rejoining", () => {

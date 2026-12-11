@@ -76,6 +76,11 @@ export interface FirebaseBackend {
    *  transition. Returns an unsubscribe. */
   onConnectedChange(cb: (connected: boolean) => void): Unsubscribe;
 
+  /** Subscribe to `.info/serverTimeOffset`: how far the server's clock is ahead of `Date.now()`,
+   *  in ms. `cb` fires with the current estimate and whenever the SDK re-measures it on (re)connect.
+   *  Returns an unsubscribe. */
+  onServerTimeOffset(cb: (offset: number) => void): Unsubscribe;
+
   /** Close this Database instance's connection. App-global — only call when `ownsApp`. */
   goOffline(): void;
 }

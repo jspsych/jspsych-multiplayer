@@ -8,7 +8,7 @@
          This URL is pinned to the same #3694 preview SHA as chat-room.html. A SHA-pinned URL keeps
          loading indefinitely (it never 404s); what goes stale is the #3694 API it was pinned against,
          so if the demo misbehaves against a newer #3694, re-pin — see examples/README.md "Running it". -->
-    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@1e77da41966f22832ee0d133d137d81b3e50639a/packages/jspsych/dist/index.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/dist/index.browser.min.js"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response"></script>
     <!-- The multiplayer packages resolve from the sibling packages' built dist/ in this repo (run
          `npm install && npm run build` from the repo root first — dist/ is gitignored). Once they are
@@ -22,7 +22,7 @@
     <script src="../packages/plugin-multiplayer-countdown/dist/index.browser.min.js?v=1"></script>
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@1e77da41966f22832ee0d133d137d81b3e50639a/packages/jspsych/css/jspsych.css"
+      href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/css/jspsych.css"
     />
     <style>
       /* The draw plugin ships no CSS of its own (matching the other multiplayer plugins), so this
@@ -287,7 +287,7 @@
         // trial, so the write goes to the trial's own data, and `update` merges just this key. The
         // write is fire-and-forget; the clock falls back to our own start until (possibly earlier)
         // peer timestamps arrive.
-        const ownStart = Date.now();
+        const ownStart = jsPsych.multiplayer.now();
         jsPsych.multiplayer
           .update({ [DRAW_START_KEY]: ownStart })
           .catch((err) => console.error("draw-room: publishing the start time failed", err));
@@ -304,7 +304,7 @@
           const remaining = jsPsychMultiplayerCountdown.computeRemaining(
             startedAt,
             DRAW_DURATION_MS,
-            Date.now()
+            jsPsych.multiplayer.now()
           );
           if (clockEl) clockEl.textContent = jsPsychMultiplayerCountdown.formatTime(remaining);
           if (remaining <= 0) markDone();
@@ -386,7 +386,7 @@
           return;
         }
         // Outside a trial, writes go to the session scope, which every later trial can read
-        jsPsych.multiplayer.update({ joinedAt: Date.now() }, { scope: "session" });
+        jsPsych.multiplayer.update({ joinedAt: jsPsych.multiplayer.now() }, { scope: "session" });
         return jsPsych.run([lobbyTrial, drawTrial, doneTrial]).then(() => {
           jsPsych.getDisplayElement().innerHTML = `
             <h2>Demo complete</h2>

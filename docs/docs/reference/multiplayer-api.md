@@ -58,10 +58,10 @@ without an answer from an earlier round satisfying a new wait.
 - **The session scope** holds data that lasts the whole session, such as a nickname or a
   role. Pass `{ scope: "session" }` to use it during a trial. Outside a trial, calls use the
   session scope by default: code before `jsPsych.run()`, `on_timeline_start` and
-  `on_timeline_finish`, `conditional_function` and `loop_function`, the experiment's
-  `on_finish`, and dynamic parameters (functions used as trial parameters, which run just
-  before the trial starts). The trial scope starts when the trial's `on_start` runs and lasts
-  until its `on_finish` has finished.
+  `on_timeline_finish`, `conditional_function` and `loop_function`, and the experiment's
+  `on_finish`. The trial scope starts before the trial's dynamic parameters (functions used as
+  trial parameters) are evaluated, so they, `on_start`, `on_load`, and the plugin all use it,
+  and it lasts until the trial's `on_finish` has finished.
 - **`{ scope: "trial" }`** insists on the current trial's scope. It throws a `TypeError`
   outside a trial.
 
@@ -147,6 +147,7 @@ await jsPsych.run(timeline);
 When the experiment ends, or `abortExperiment()` is called, every subscription is removed and
 every pending wait rejects with a `cancelled` error. This happens before the experiment's
 `on_finish` runs, and the connection stays open, so `on_finish` can still write final data.
+A trial that `abortExperiment()` ends still runs its own `on_finish` in its trial scope.
 
 ## How much data you can share
 
@@ -230,6 +231,32 @@ Use a new key for each random event (put the round in it), and make sure every p
 uses the same key. The seed is the adapter's session ID, so each group gets different values;
 pass the same `randomSeed` to `connect()` to get the same values in every session.
 
+## Shared clock
+
+`now()` returns the time on a clock the whole group shares, in milliseconds since 1970, like
+`Date.now()`. Use it for anything that runs on a schedule the group must agree on: a deadline, a
+countdown, a stimulus that moves over time.
+
+`Date.now()` reads each participant's own computer clock, and those can differ by seconds, so a
+start time one participant writes would mean a different moment to another. `now()` corrects for
+this with the backend's clock:
+
+```js
+// One participant writes the start time; everyone computes the same elapsed time from it
+const elapsed = jsPsych.multiplayer.now() - startTime;
+```
+
+- **It depends on the backend.** `clockSynced` is `true` when the adapter reports the backend's
+  time: Firebase does, and the local adapter's tabs already share one computer's clock. JATOS
+  doesn't, so there `now()` is each participant's own clock.
+- **It is as accurate as the backend's estimate,** typically within tens of milliseconds. Plan
+  for a small difference between participants, not none.
+- **It never goes backwards.** If the backend corrects its estimate downward, `now()` holds
+  still until it catches up.
+- **Compute from time, not from counting.** Work out where things are from `now()` each time you
+  draw, rather than counting timer ticks or animation frames, which browsers slow down in
+  background tabs.
+
 ## Errors
 
 When a multiplayer operation fails, it throws or rejects with a `MultiplayerError`. Its
@@ -312,7 +339,7 @@ session whose status is `"closed"` is replaced directly. A cancelled `connect()`
 a `cancelled` error, and a slow one with a `timeout` error, once the adapter has closed
 anything it opened.
 
-### `participantId`, `sessionId`, `status`, `restarted`
+### `participantId`, `sessionId`, `status`, `restarted`, `clockSynced`
 
 - `participantId: string | null`: this participant's ID. `null` until `connect()` resolves;
   keeps its value after the session closes.
@@ -322,6 +349,9 @@ anything it opened.
 - `restarted: boolean`: `true` when this participant reloaded or reopened the study after
   joining the group, so the group has moved on and counts them as left. Check it right after
   `connect()` and show a message instead of starting over.
+- `clockSynced: boolean`: `true` when `now()` reads the backend's clock, so it agrees across
+  the group. `false` until `connect()` resolves, and with adapters that can't report the
+  backend's time. See [Shared clock](#shared-clock).
 
 ### `update(data, options?): Promise<void>`
 
@@ -426,6 +456,19 @@ Every participant who passes the same key (and the same array) gets the same res
 an integer from `lower` to `upper` inclusive, `shuffle()` a shuffled copy, and `sample()`
 `size` items drawn without replacement. `key` must be a non-empty string.
 
+### `now(): number`
+
+The current time on the group's shared clock, in milliseconds since 1970: the shared counterpart
+of `Date.now()`. It never goes backwards. Throws a `not_connected` error before `connect()`
+resolves; after the session closes, it keeps using the last offset the backend reported. See
+[Shared clock](#shared-clock).
+
+```js
+await jsPsych.multiplayer.update({ roundStart: jsPsych.multiplayer.now() }, { scope: "session" });
+// Later, on any participant's computer:
+const remaining = 60000 - (jsPsych.multiplayer.now() - roundStart);
+```
+
 ### `disconnect(): Promise<void>`
 
 Closes the current session, or cancels a `connect()` in progress. Subscribers get their
@@ -457,6 +500,7 @@ interface MultiplayerConnection {
   push(data: Record<string, unknown>): Promise<void>; // rejects on failure; the API retries
   group?(): { size: number | null; members: string[]; sealed: boolean }; // optional
   sealGroup?(): Promise<void>; // optional
+  serverTimeOffset?(): number; // optional: the backend's clock minus Date.now(), in ms
   disconnect(): Promise<void>;
 }
 ```
@@ -483,6 +527,9 @@ interface MultiplayerConnection {
   must report `sealed: true` and the final roster, including members who dropped out; the API
   does not relay the seal between members. Leave `sealGroup()` out entirely when the backend
   can't seal, rather than throwing.
+- **Server time.** An adapter whose backend can tell it the server's time implements
+  `serverTimeOffset()`, returning a cached number from the moment `connect()` resolves. The API
+  adds it to `Date.now()` for `now()`. Leave it out otherwise; `clockSynced` is then `false`.
 - **Timeouts belong to the API.** `connectTimeout` and `reconnectTimeout` are handled by
   `jsPsych.multiplayer.connect()`, so adapters don't need options of their own for them.
 

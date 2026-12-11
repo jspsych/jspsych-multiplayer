@@ -257,6 +257,8 @@ class FirebaseConnection implements MultiplayerConnection {
   private uid = "";
   private mirror: Record<string, unknown> = {};
   private present = new Set<string>();
+  /** The server's clock minus ours, in ms, from `.info/serverTimeOffset`. */
+  private timeOffset = 0;
 
   /** Set by disconnect(); after it, no callback reaches the core. */
   private closed = false;
@@ -300,6 +302,13 @@ class FirebaseConnection implements MultiplayerConnection {
     const backend = await this.config.backendFactory();
     this.backend = backend;
     check();
+    // The SDK measures the offset when it connects, before the server sends any data, so it is
+    // known by the time loadNodes() has the first snapshots
+    this.unsubscribes.push(
+      backend.onServerTimeOffset((offset) => {
+        this.timeOffset = offset;
+      }),
+    );
 
     const uid = await backend.signIn();
     check();
@@ -711,6 +720,10 @@ class FirebaseConnection implements MultiplayerConnection {
 
   connectedParticipants(): string[] {
     return [...this.present];
+  }
+
+  serverTimeOffset(): number {
+    return this.timeOffset;
   }
 
   async push(data: Record<string, unknown>): Promise<void> {

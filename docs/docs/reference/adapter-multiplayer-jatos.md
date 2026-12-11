@@ -112,6 +112,14 @@ The adapter reports the JATOS group result ID as the session ID. Every member of
 shares it, so each group gets its own
 [shared random values](multiplayer-api#shared-randomness).
 
+## Shared clock
+
+JATOS doesn't tell the browser its server's time, so this adapter doesn't report one.
+[`jsPsych.multiplayer.now()`](multiplayer-api#shared-clock) is then each participant's own computer
+clock, and `clockSynced` is `false`. Computer clocks are usually within a fraction of a second of
+each other, but one that is set wrong can be off by seconds or more. If your study runs on a
+shared schedule, such as a moving stimulus or a tight deadline, consider Firebase instead.
+
 ## Forming groups
 
 Everyone opens the same study link, and JATOS puts each arriving participant into a group that

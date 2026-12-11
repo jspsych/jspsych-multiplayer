@@ -73,6 +73,14 @@ const info = <const>{
       type: ParameterType.INT,
       default: undefined,
     },
+    /**
+     * Whether the times came from the backend's clock, which every participant shares. When false,
+     * each participant's times came from their own computer's clock.
+     */
+    clock_synced: {
+      type: ParameterType.BOOL,
+      default: undefined,
+    },
     /** Which mode ran: `"countdown"` or `"countup"`. */
     mode: {
       type: ParameterType.STRING,
@@ -165,12 +173,14 @@ class MultiplayerCountdownPlugin implements JsPsychPlugin<Info> {
 
     // --- Register this client's start timestamp (update, keep-if-present) ---------------------
     // Reads and writes use the trial's own scope, so each countdown starts fresh. If we already
-    // carry a timestamp there, KEEP it instead of writing a fresh Date.now(): that happens when the
+    // carry a timestamp there, KEEP it instead of writing a fresh one: that happens when the
     // researcher gives several trials the same `multiplayer_scope` to run one clock across them.
     // The write is a one-key `update()`, which merges, so other keys in the scope survive.
     const existing = multiplayer.get(me)?.[key];
     const alreadyRegistered = typeof existing === "number" && Number.isFinite(existing);
-    const ownStartedAt = alreadyRegistered ? (existing as number) : Date.now();
+    // Times come from the group's shared clock, so a start time one participant writes means the
+    // same moment to everyone (when the adapter reports the backend's time; see clockSynced)
+    const ownStartedAt = alreadyRegistered ? (existing as number) : multiplayer.now();
 
     if (!alreadyRegistered) {
       // Fire-and-forget: a sync subscribe-trial has no trial-promise to reject. A write only
@@ -244,7 +254,7 @@ class MultiplayerCountdownPlugin implements JsPsychPlugin<Info> {
     const ANNOUNCE_FROM_MS = 5000;
     let lastAnnouncedSecond = -1;
     const renderTime = () => {
-      const now = Date.now();
+      const now = multiplayer.now();
       timeEl.textContent = fmt(displayMs(now));
       const remaining = computeRemaining(currentStartedAt, duration, now);
       if (remaining > 0 && remaining <= ANNOUNCE_FROM_MS) {
@@ -269,6 +279,7 @@ class MultiplayerCountdownPlugin implements JsPsychPlugin<Info> {
         own_started_at: ownStartedAt,
         displayed_duration: Math.round(performance.now() - start),
         mode,
+        clock_synced: multiplayer.clockSynced,
         multiplayer_outcome: outcome,
         left_participant: null,
         // Reads keep answering from the last state after the connection closes
@@ -284,7 +295,7 @@ class MultiplayerCountdownPlugin implements JsPsychPlugin<Info> {
     // Already expired at start ⇒ this participant reached the trial after the group's countdown
     // ended, or an earlier trial with the same `multiplayer_scope` already ran this clock out. Warn
     // (dev diagnostic) and end at once.
-    if (isExpired(Date.now())) {
+    if (isExpired(multiplayer.now())) {
       console.warn(
         "multiplayer-countdown: the countdown had already expired when this trial started. This " +
           "usually means this participant reached the trial after the group's countdown had " +
@@ -308,14 +319,14 @@ class MultiplayerCountdownPlugin implements JsPsychPlugin<Info> {
         } catch {
           // A bad frame must not tear down the subscription or the trial.
         }
-        if (isExpired(Date.now())) end();
+        if (isExpired(multiplayer.now())) end();
       },
       { signal: controller.signal },
     );
 
-    // The tick ONLY re-renders from Date.now() against the currently-resolved start — it never
-    // touches the API (that's subscribe's job). Every tick recomputes from Date.now() rather than
-    // accumulating, so background-tab timer throttling only coarsens the refresh, never the
+    // The tick ONLY re-renders from the shared clock against the currently-resolved start — it
+    // never reads the shared data (that's subscribe's job). Every tick recomputes from now() rather
+    // than accumulating, so background-tab timer throttling only coarsens the refresh, never the
     // underlying time or the moment the trial ends.
     //
     // A self-rescheduling `pluginAPI.setTimeout`, NOT a raw `setInterval`: jsPsych clears the
@@ -328,7 +339,7 @@ class MultiplayerCountdownPlugin implements JsPsychPlugin<Info> {
       tickTimer = this.jsPsych.pluginAPI.setTimeout(() => {
         if (ended) return;
         renderTime();
-        if (isExpired(Date.now())) {
+        if (isExpired(multiplayer.now())) {
           end();
           return;
         }

@@ -322,6 +322,15 @@ number in the `.validate` rule for `mp-sessions/$session/$pid` (`131072` charact
 itself accepts values of several megabytes. See
 [How much data you can share](multiplayer-api#how-much-data-you-can-share).
 
+## Shared clock
+
+The adapter reports Firebase's server time (from `.info/serverTimeOffset`), so
+[`jsPsych.multiplayer.now()`](multiplayer-api#shared-clock) gives every participant the same time,
+even when a computer's own clock is wrong, and `clockSynced` is `true`. Firebase measures the
+offset when it connects, without correcting for network delay, so participants can differ by
+about the delay of one message, typically tens of milliseconds. It measures again after a
+reconnect.
+
 ## Presence and dropouts
 
 The adapter counts a participant as connected while Firebase has an open connection from them.

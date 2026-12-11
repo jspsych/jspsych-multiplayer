@@ -1,6 +1,6 @@
 {
   "name": "jspsych",
-  "version": "8.2.3",
+  "version": "8.4.0",
   "description": "Behavioral experiments in a browser",
   "type": "module",
   "main": "dist/index.cjs",
@@ -34,5 +34,5 @@
     "seedrandom": "^3.0.5",
     "type-fest": "^2.9.0"
   },
-  "vendoredFrom": "jspsych/jsPsych@1e77da41966f22832ee0d133d137d81b3e50639a (preview build of PR #3694)"
+  "vendoredFrom": "jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a (preview build of PR #3694)"
 }
