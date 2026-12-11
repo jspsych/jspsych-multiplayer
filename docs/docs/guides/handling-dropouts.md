@@ -7,10 +7,10 @@ description: How the multiplayer plugins detect a participant who leaves, what t
 
 # Handling dropouts
 
-Participants close tabs, lose their connection, and walk away. A multiplayer experiment
-has to notice and move on, rather than leave the others waiting forever. This page covers
-how the core API detects a departure, the conventions every plugin in this repository
-follows, and how to set up the few trials that need something different.
+A participant may close the tab, lose their connection, or reload the page partway through a
+multiplayer experiment. This page covers how the others' browsers detect it, what the plugins
+do when someone leaves, when a participant can rejoin, and how to set up the few trials that
+need something different.
 
 ## How a departure is detected
 
@@ -33,14 +33,16 @@ await jsPsych.multiplayer.connect(adapter, {
 });
 ```
 
-The whole group agrees on who has left. When one participant sees someone leave, they tell
-the others, so everyone's trials react to the same departure.
+When one participant's browser counts someone as left, it tells the others. Any browser that
+has also lost the connection to that participant counts them as left at once. If that
+participant's connection comes back, their own session closes. Either way, every member ends up
+counting the same participant as left.
 
 How quickly an adapter notices a drop depends on the backend; see
-[Choosing a backend](choosing-a-backend). Two consequences apply everywhere:
+[Choosing a backend](choosing-a-backend). With every backend:
 
-- **Data outlives participants.** A participant's data stays in the shared data after they
-  leave. Count participants with `presence`, which every `wait_for`, `ready`, and `end_when`
+- **A participant's data stays after they leave.** Their entry remains in the shared data, so
+  count participants with `presence`, which every `wait_for`, `ready`, and `end_when`
   callback receives as its second argument, not by counting the entries in the shared data.
 - **A departure is not a timeout.** A slow participant who stays connected is never marked
   `left`. Keep timeouts for participants who are present but never act.
@@ -74,7 +76,7 @@ on_finish: (data) => {
 
 ### Which participants a trial depends on
 
-- **Barrier plugins** (`sync`, `ready`, `choice`, `match`, `role`, `scoreboard`) take a
+- **Barrier trials** (`sync`, `ready`, `choice`, `match`, `role`, `scoreboard`) take a
   `participants` parameter. The default, `null`, means:
   - in a [sealed group](forming-groups), every other member who hasn't left, including
     members who are only `away` (they may come back);
@@ -83,7 +85,7 @@ on_finish: (data) => {
     someone whose connection dropped may never come back, and their place can go to someone new.
 
   Pass a list to depend on specific participants, or `[]` to ignore departures.
-- **Live plugins** (`chat`, `draw`, `reference-game`) take `end_on_participant_left`,
+- **Live trials** (`chat`, `draw`, `reference-game`) take `end_on_participant_left`,
   default `true`: in a sealed group, the trial ends when any other member who hasn't left
   leaves; otherwise, when a participant who was connected when it started leaves. Set it to
   `false` to carry on with whoever remains.
@@ -159,7 +161,7 @@ How each adapter supports rejoining:
 
 Because `left` is final, the way to give a partner more time is a longer dropout timeout.
 While the partner is only `away`, every trial that depends on them keeps waiting, so the game
-simply pauses. A session-scope subscription can tell the participant what is going on, and
+waits. A session-scope subscription can tell the participant what is going on, and
 `onParticipantLeft` ends the game if the partner doesn't return in time:
 
 ```js
@@ -208,7 +210,7 @@ and one waiting on a partner who reaches `left` ends with
 ## Keeping trials apart
 
 Each trial has its own part of the shared data (its **trial scope**), so a ready flag or a
-choice from one trial can never satisfy a wait in a later one. The plugins need no keys or
+choice from one trial doesn't satisfy a wait in a later one. The plugins need no keys or
 counters to keep their gates apart. See [How it works](how-it-works#each-trial-has-its-own-shared-data).
 
 If participants' timelines differ in shape, for example a gate that only some participants

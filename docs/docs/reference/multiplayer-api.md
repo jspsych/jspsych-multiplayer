@@ -7,8 +7,9 @@ description: The core multiplayer API — the methods plugins and experiments us
 
 # `jsPsych.multiplayer`
 
-The multiplayer API is a module on the jsPsych instance, alongside `jsPsych.data`. It does
-nothing until you connect an adapter.
+The multiplayer API is a module on the jsPsych instance, alongside `jsPsych.data`, in jsPsych
+8.5.0 and later. In an experiment that never calls `connect()`, it has no effect. Until
+`connect()` resolves, its methods throw a `not_connected` error.
 
 Most experiments use it only for `connect()`; the plugins call the rest. It is available
 directly for the cases plugins do not cover. This page summarizes the API; the complete
@@ -185,7 +186,8 @@ The session tracks whether each participant is still in the group:
   at once. A participant the group counted as left finds out when their connection recovers:
   their session closes with a `connection_lost` error.
 - **Your own dropouts don't count against others.** While your connection is down, the
-  session pauses everyone else's dropout timers.
+  session stops its dropout timers for the other participants. When your connection comes
+  back, it starts a full dropout timeout again for anyone who is still `away`.
 - **A participant's data stays after they leave,** so count participants by presence, not by
   who has data.
 
@@ -425,8 +427,8 @@ checks the current state first, so an already-true condition resolves at once.
 | `scope` | `"trial"` or `"session"`. See [Scopes](#scopes). |
 | `signal` | An `AbortSignal` that cancels the wait. |
 
-The second argument must be an object; the older `wait(condition, 30000)` form rejects with a
-`TypeError`. The promise rejects with a `MultiplayerError` whose `code` is `timeout`,
+The second argument must be an object: a number, as in `wait(condition, 30000)`, rejects with
+a `TypeError`. The promise rejects with a `MultiplayerError` whose `code` is `timeout`,
 `participant_left`, `cancelled`, or `connection_lost` (see [Errors](#errors)), or with whatever
 `condition` throws. Write conditions that stay true once they become true.
 
@@ -533,4 +535,6 @@ interface MultiplayerConnection {
 - **Timeouts belong to the API.** `connectTimeout` and `reconnectTimeout` are handled by
   `jsPsych.multiplayer.connect()`, so adapters don't need options of their own for them.
 
-The "Multiplayer Adapter Development" page in jsPsych covers each method in detail.
+jsPsych's
+[Multiplayer Adapter Development](https://www.jspsych.org/latest/developers/adapter-development/)
+page covers each method in detail.

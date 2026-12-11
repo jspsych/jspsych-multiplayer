@@ -86,7 +86,7 @@ When a participant chooses, the plugin merges `{ choice: { index, label } }` int
 the trial's shared data. The trial counts participants who have a valid choice there and have not
 left the session.
 
-Each trial has its own part of the shared data, so a choice made in an earlier trial can never
+Each trial has its own part of the shared data, so a choice made in an earlier trial doesn't
 count toward a later one. Participants running the same timeline share each trial's data, because
 it is named by the trial's position in the timeline (see [How it works](../guides/how-it-works)).
 To use a round's result later, read it from the trial's jsPsych data (`choices_by_player`,
