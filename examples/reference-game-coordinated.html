@@ -2,44 +2,41 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Matcher-owned rounds: timing diagnostics</title>
+    <title>Reference game with coordinated rounds (local, two-tab) — jsPsych multiplayer</title>
+    <!-- jsPsych core with the multiplayer API, vendored in this repo. Build the packages first
+         (`npm run build`) so the dist/ files below exist. -->
     <script src="../vendor/jspsych/dist/index.browser.js"></script>
-    <script src="../packages/utils/dist/index.browser.js?v=timing-diagnostics-1"></script>
-    <script src="../packages/adapter-multiplayer-local/dist/index.browser.js"></script>
-    <script src="../packages/plugin-multiplayer-sync/dist/index.browser.js"></script>
-    <script src="../packages/plugin-multiplayer-role/dist/index.browser.js"></script>
-    <script src="../packages/plugin-multiplayer-reference-game/dist/index.browser.js?v=timing-diagnostics-1"></script>
+    <script src="../packages/utils/dist/index.browser.min.js"></script>
+    <script src="../packages/adapter-multiplayer-local/dist/index.browser.min.js"></script>
+    <script src="../packages/plugin-multiplayer-sync/dist/index.browser.min.js"></script>
+    <script src="../packages/plugin-multiplayer-role/dist/index.browser.min.js"></script>
+    <script src="../packages/plugin-multiplayer-reference-game/dist/index.browser.min.js"></script>
     <link rel="stylesheet" href="../vendor/jspsych/css/jspsych.css" />
   </head>
   <body>
-    <p id="phase" role="status">Timing diagnostics v1. Open the full same URL in exactly one other tab.</p>
+    <p id="status" role="status">Open this page's full URL in one other tab to add a partner.</p>
     <main id="experiment"></main>
     <script>
-      // Local review only: no JATOS, recruitment, DataPipe or server-side saving.
-      const phase = document.getElementById("phase");
-      const reviewCondition = new URLSearchParams(location.search).get("review") ?? "unspecified";
-      let role,
-        partner,
-        failed = false;
+      // Three rounds of the reference game with coordinated rounds turned on. The matcher's page
+      // decides each round, and both pages wait for each other at every step, so the two players
+      // always end a round the same way. The status line above shows the round's current phase.
+      //
+      // Dev/demo only: the local adapter runs in two tabs of one browser.
+
+      const status = document.getElementById("status");
+      let role, partner;
+      let failure = null;
+
       const jsPsych = initJsPsych({
         display_element: "experiment",
         on_finish() {
-          phase.textContent = failed ? "The game could not stay coordinated." : "Review complete.";
-          const button = document.createElement("button");
-          button.textContent = "Download this tab's data";
-          button.onclick = () =>
-            jsPsych.data.get().localSave("json", "coordinated-review-diagnostics.json");
-          document.getElementById("experiment").replaceChildren(button);
+          status.textContent = failure
+            ? `A round could not stay coordinated (${failure.reason}).`
+            : "Done: both players finished every round.";
         },
       });
-      const deadlines = {
-        response: 60000,
-        preparation: 30000,
-        receipt: 15000,
-        feedback: 30000,
-        write: 15000,
-      };
-      const game = {
+
+      const round = {
         type: jsPsychMultiplayerReferenceGame,
         stimuli: [
           { id: "circle", html: "&#9679;" },
@@ -49,34 +46,31 @@
         targets: jsPsych.timelineVariable("targets"),
         round: jsPsych.timelineVariable("round"),
         role: () => role,
+        // Coordinated rounds need the partner's id and a round number used only once.
         partner_id: () => partner,
-        require_message_before_response: true,
-        save_transcript: true,
-        save_interaction_history: true,
         feedback_duration: 3000,
-        coordination_diagnostics: true,
+        // Turns on coordinated rounds. Both players must use the same deadlines (ms).
         round_coordinator: (context) =>
           jsPsychMultiplayerUtils.createRoundCoordinator(context.multiplayer, {
             ...context,
-            deadlines,
-            diagnostics: true,
+            deadlines: {
+              preparation: 30000,
+              response: 60000,
+              receipt: 15000,
+              feedback: 30000,
+              write: 15000,
+            },
           }),
         on_round_state: (state) => {
-          window.roundCoordinationSnapshot = state;
-          phase.textContent = `${role}: ${state.phase}`;
+          status.textContent = `You are the ${role}. Round phase: ${state.phase}`;
         },
-        on_finish: (data) => {
-          data.coordination_review = {
-            instrumentation: "timing-diagnostics-1",
-            condition: reviewCondition,
-            userAgent: navigator.userAgent,
-            deadlines,
-            feedbackDuration: 3000,
-          };
-          failed ||= Boolean(data.coordination_failure);
+        on_finish(data) {
+          failure ||= data.coordination_failure;
         },
       };
+
       const timeline = [
+        // Lobby: wait until two players are connected.
         {
           type: jsPsychMultiplayerSync,
           write_data: { here: true },
@@ -86,6 +80,7 @@
             Object.keys(data).filter((id) => data[id].here && presence[id] === "connected")
               .length === 2,
         },
+        // Make one player the director and the other the matcher.
         {
           type: jsPsychMultiplayerRole,
           roles: ["director", "matcher"],
@@ -96,11 +91,12 @@
             role = jsPsychMultiplayerRole.getMyRole();
             const roles = jsPsychMultiplayerRole.participantsByRole();
             partner = roles[role === "matcher" ? "director" : "matcher"]?.[0];
-            failed = !partner;
+            if (!partner) failure = { reason: "no partner" };
           },
         },
+        // Stop playing after a failed round.
         {
-          timeline: [{ timeline: [game], conditional_function: () => !failed }],
+          timeline: [{ timeline: [round], conditional_function: () => !failure }],
           timeline_variables: [
             { round: 0, targets: ["triangle"] },
             { round: 1, targets: ["circle"] },
@@ -108,15 +104,17 @@
           ],
         },
       ];
+
       (async () => {
         await jsPsych.multiplayer.connect(new jsPsychAdapterMultiplayerLocal());
+        // A reloaded tab can't rejoin a coordinated round.
         if (jsPsych.multiplayer.restarted) {
-          phase.textContent = "Reload is unsupported. Start a fresh session in two tabs.";
+          status.textContent = "This tab was reloaded. Start a new session in two fresh tabs.";
           return;
         }
         await jsPsych.run(timeline);
       })().catch((error) => {
-        phase.textContent = "Review setup failed: " + error.message;
+        status.textContent = "Could not start: " + error.message;
       });
     </script>
   </body>

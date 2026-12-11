@@ -693,6 +693,16 @@ and the matcher reproduces that order by assigning each shape to a slot, then su
 out of N. Shows that "sequential" and "unconstrained" are one plugin with `targets` turned from
 length-1 to length-N. Run it the same two-tab way.
 
+## `reference-game-coordinated.html`
+
+The reference game with **coordinated rounds** turned on (`round_coordinator`, using
+`createRoundCoordinator` from `@jspsych-multiplayer/utils`). The matcher's page decides each round,
+and both pages wait for each other before the round starts, after the result, and after feedback,
+so the two players always end a round the same way. The status line shows the round's phase as
+`on_round_state` reports it. Three one-target rounds with simple shapes; run it the same two-tab way
+as `reference-game.html`. Close one tab mid-round to see a failed round: the other tab reports why
+and stops.
+
 ## `presence-check.html`
 
 The **"Are you still with us?" inactivity check** (`@jspsych-multiplayer/extension-presence-check`)
