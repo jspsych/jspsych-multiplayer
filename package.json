@@ -24,7 +24,7 @@
     "gulp-replace": "^1.1.4"
   },
   "devDependencies": {
-    "@changesets/changelog-github": "^0.7.0",
+    "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.0.3",
     "@jspsych/config": "^3.3.4",
     "@jspsych/plugin-call-function": "^2.1.0",
