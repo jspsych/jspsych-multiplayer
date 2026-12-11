@@ -22,69 +22,6 @@ See the runnable two-tab demos in this repo: [`examples/reference-game.html`](..
 
 ## Parameters
 
-### Coordinated rounds (prototype)
-
-Opt in with the `round_coordinator` FUNCTION factory; its default is null. The plugin calls it
-after validating configuration and constructing the trial, passing
-`{ multiplayer, authorityId, members, roundIndex, validate }`. Authority is the assigned
-matcher. Explicit `partner_id` and a unique nonnegative integer `round` are required.
-Return a matching `RoundCoordinator<Submission>` from utils:
-
-```js
-round_coordinator: context => jsPsychMultiplayerUtils.createRoundCoordinator(
-  context.multiplayer,
-  { ...context, deadlines: {
-    response: 60000, preparation: 30000, receipt: 15000,
-    feedback: 30000, write: 15000
-  } }
-),
-on_round_state: state => { /* pause advisory reminders when phase !== "active" */ },
-```
-
-Load the utils browser bundle before using `jsPsychMultiplayerUtils`, or import
-`createRoundCoordinator` from `@jspsych-multiplayer/utils` in bundled experiments.
-`on_round_state` is a separate optional FUNCTION observer. It sees frozen local snapshots;
-physical rendering and countdown remain approximate. Native `selection_timeout` and
-`round_timeout` are disabled in coordinated mode; the handle owns activation and response expiry.
-
-Interaction waits for both construction acknowledgments. One authority result enters the same
-`scoreAssignment` and feedback paths as normal submission. Both acknowledge receipt and local
-feedback completion before finishing; local writes must confirm. The timeout result scores an
-empty assignment through normal plugin semantics. Hawkins-specific timeout null scoring and
-idle attribution belong to the experiment's classification layer.
-
-Rows add `coordination_round_id`, `coordination_result`, `coordination_failure`,
-`coordination_local_submission` (original matcher submission, including construction-relative RT)
-and `coordination_raw_plugin_result` (scoring fields before experiment normalization).
-Coordinated `rt` remains matcher-only and measures activation-relative time; the shared result
-contains that time for both clients. Transcripts and interaction history keep their existing
-local semantics. A failure after acceptance retains scoring and the behavioral outcome, so
-experiment routing must check `coordination_failure` as well as `multiplayer_outcome`.
-A failure before acceptance records `connection_lost`, or `cancelled` for local cancellation,
-with null scoring. Failure details distinguish the actual coordination cause.
-
-These saved-row guarantees apply when the coordinator ends the plugin trial.
-Direct `jsPsych.abortExperiment()` calls finish the trial before the coordinator's
-asynchronous cancellation handler can save its fields, including any accepted
-result. Preserving data for that path needs an experiment cancellation wrapper
-that aborts the active coordinator first (pending regression validation), or a
-synchronous core lifecycle hook. See [issue #118](https://github.com/jspsych/jspsych-multiplayer/issues/118).
-
-The public hooks directly invoke result, feedback and cleanup paths. No authority replacement,
-transparent reload or closed-page row recovery is supported. The prior Hawkins archive remains
-the unchanged comparison packet; this public prototype needs new browser/JATOS validation.
-See [the local review example](../../examples/reference-game-coordinated.html).
-
-`coordination_diagnostics: true` (BOOL, default false) adds a local diagnostic object to the saved
-row. It records initial visibility, visibility/page lifecycle events, result acceptance, receipt
-and feedback acknowledgment requests, feedback timer scheduling/firing/lateness, timer cleanup
-and trial finish. Set `diagnostics: true` in the factory's utils options too to include watchdog
-gaps, write confirmation and acknowledgment observations. Each event list retains the last 128
-events and an overflow count. Monotonic times share `performance.timeOrigin` within this page;
-wall time is supplementary and can jump. These timestamps are not physical onset measurements.
-The review example enables both flags and downloads `coordinated-review-diagnostics.json`.
-No diagnostics are written into the multiplayer transport, and no extra watchdog is scheduled.
-
 Only `stimuli`, `targets`, and `role` are required; everything else has a sensible default.
 
 ### Stimuli & display
@@ -233,6 +170,60 @@ chat_type_to_focus: () => jsPsychMultiplayerRole.getMyRole() === "director",
 The multiplayer API tracks each participant's presence: `connected`, `away` (their connection dropped, possibly briefly), or `left` (away for longer than the dropout timeout set in `jsPsych.multiplayer.connect()`). By default, if the partner reaches `left` before feedback, the round ends with `multiplayer_outcome: "participant_left"`, their ID in `left_participant`, and no assignment. A submission that arrived before they left is still scored, and once feedback is showing the round finishes normally. Set `end_on_participant_left: false` to rely on `round_timeout` instead.
 
 If this participant's own connection is lost for good, the round ends with `multiplayer_outcome: "connection_lost"`.
+
+## Coordinated rounds
+
+By default, each player's page times the round on its own. If one page builds the trial late or stalls, the players can end the round differently: one page records a timeout while the other records the matcher's answer. Coordinated rounds prevent this. The matcher's page decides the round, and the two pages wait for each other at every step.
+
+To opt in, pass a `round_coordinator` function that returns a coordinator from `@jspsych-multiplayer/utils`:
+
+```js
+{
+  type: jsPsychMultiplayerReferenceGame,
+  round: 3,
+  partner_id: partnerId,
+  // ...stimuli, targets, role, etc.
+  round_coordinator: (context) =>
+    jsPsychMultiplayerUtils.createRoundCoordinator(context.multiplayer, {
+      ...context,
+      deadlines: { preparation: 30000, response: 60000, receipt: 15000, feedback: 30000, write: 15000 },
+    }),
+}
+```
+
+Load the utils browser bundle before using `jsPsychMultiplayerUtils`, or import `createRoundCoordinator` from `@jspsych-multiplayer/utils` in a bundled experiment. Coordinated rounds need `partner_id`, and a `round` that is a non-negative integer used only once in the session. Both players must use the same deadlines (in ms).
+
+A coordinated round has four steps:
+
+1. **Preparing.** Each page builds the trial and tells the other it is ready. Neither player can chat or answer until both are ready (`deadlines.preparation`).
+2. **Active.** The players chat and the matcher answers. The matcher's page owns the response deadline (`deadlines.response`), so `selection_timeout` and `round_timeout` are not used.
+3. **Result.** The matcher's page commits one result: the matcher's answer, or a timeout, which is scored as an empty answer. The director's page must receive it within `deadlines.receipt`. Both pages score it with `scoring` or `score_function` and show feedback as usual.
+4. **Complete.** Both pages confirm that they finished feedback (`deadlines.feedback`) and that their shared data was saved (`deadlines.write`). Then the trial ends on both pages.
+
+`on_round_state` (optional) is called with the coordinator's state each time it changes, for example to pause your own reminders while `state.phase` is not `"active"`.
+
+If a step misses its deadline, a player leaves, or the connection closes, the round fails and the trial ends. `coordination_failure` records why. If no result was accepted yet, the row has `multiplayer_outcome: "connection_lost"` (or `"cancelled"` when the coordinator was aborted) and no score. If the result was already accepted, the row keeps its score and outcome, so check `coordination_failure` as well as `multiplayer_outcome` when deciding what happens next.
+
+Coordinated rounds add these fields to the data:
+
+| Field                            | Description                                                                                                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `coordination_round_id`          | The round's id, the same for both players.                                                                                                                                                            |
+| `coordination_result`            | The committed result, `{ id, kind, value, rt }`, where `kind` is `"selection"` or `"timeout"`; `null` if none was accepted. `rt` is measured on the matcher's page from the start of the active step. |
+| `coordination_failure`           | `{ reason, phase, reporter }` if the round failed, otherwise `null`.                                                                                                                                  |
+| `coordination_local_submission`  | The matcher's answer as this page sent it; `null` for the director and for timeouts.                                                                                                                  |
+| `coordination_raw_plugin_result` | A copy of `multiplayer_outcome`, `assignment`, `correct`, `n_correct`, `accuracy` and `rt` as the plugin recorded them, kept even if your `on_finish` changes those fields.                           |
+| `coordination_diagnostics`       | Only with `coordination_diagnostics: true` (see below).                                                                                                                                               |
+
+In a coordinated round, `rt` is the matcher's time from the start of the active step.
+
+Limitations:
+
+- Exactly two players, fixed for the round. The matcher's page is the authority: if it stalls, the round fails; the director's page does not take over.
+- Reloading or closing a page fails the round; it is not recovered.
+- Calling `jsPsych.abortExperiment()` during a coordinated round ends the trial before the coordinator saves its fields, so the row has no `coordination_*` values ([#118](https://github.com/jspsych/jspsych-multiplayer/issues/118)).
+
+To investigate timing problems, set `coordination_diagnostics: true` (default `false`). The row then gets a `coordination_diagnostics` object with this page's timing events: visibility changes, when the result was accepted, and when the feedback timer was scheduled and fired. Pass `diagnostics: true` to `createRoundCoordinator` as well to include the coordinator's own events, such as write confirmations and gaps in its timer. Each list keeps the last 128 events. Diagnostics are recorded on this page only and do not change any deadline. See [`examples/reference-game-coordinated.html`](../../examples/reference-game-coordinated.html) for a two-tab demo.
 
 ## How it works (correctness notes)
 

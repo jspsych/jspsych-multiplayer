@@ -1,55 +1,37 @@
 # @jspsych-multiplayer/utils
 
-Shared helpers for plugins and adapters built on the jsPsych multiplayer API (`jsPsych.multiplayer`), including an opt-in round coordinator for experiment authors.
+Shared helpers for plugins and adapters built on the jsPsych multiplayer API (`jsPsych.multiplayer`). Experiments mostly don't need it directly: the plugins use it. The exception is the round coordinator, which an experiment passes to the reference-game plugin.
 
-## Fixed-authority rounds (prototype)
+## Round coordinator
 
-`createRoundCoordinator<T>(multiplayer, { authorityId, members, roundIndex, deadlines, validate, signal? })`
-returns a `RoundCoordinator<T>`. This prototype supports exactly two fixed participants.
-Both clients must use the same configuration and payload validator. `roundIndex` is a unique
-nonnegative integer within the session and authority; reusing an own round record throws.
-Deadlines are positive milliseconds: `response`, `preparation`, `receipt`, `feedback`, `write`.
-The first result is immutable; only the authority may submit a validated JSON payload.
+`createRoundCoordinator(multiplayer, options)` lets two players agree on one result per round. One player's page, the authority, commits the result, and both pages confirm each step before the round completes. The reference-game plugin uses it for [coordinated rounds](../plugin-multiplayer-reference-game/README.md#coordinated-rounds); most experiments use it through that plugin rather than directly.
 
-| Handle member | Meaning |
-| --- | --- |
-| `state` | Frozen snapshot with `roundId`, `phase`, `revision`, `result`, `failure`, `pendingWrites`. |
-| `ready()` | Acknowledge construction; authority activates only after both are ready. |
-| `submit(value)` | Authority only. Strictly before expiry selects; at expiry commits timeout. Returns whether committed. |
-| `ack("result", id)` | Acknowledge accepting this result. |
-| `ack("feedback", id)` | Acknowledge local feedback finish, after receipt. |
-| `subscribe(callback)` | Immediate snapshot and later changes; returns unsubscribe. |
-| `abort(reason = "cancelled")` | Fail explicitly, retaining any accepted result. |
-| `dispose()` | Remove timers/waits/subscriptions; required at handoff or cleanup. |
+| Option        | Description                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `members`     | The two participant ids.                                                                                                    |
+| `authorityId` | The member whose page commits the result.                                                                                   |
+| `roundIndex`  | A non-negative integer, used only once per authority in the session.                                                        |
+| `deadlines`   | `{ preparation, response, receipt, feedback, write }`, each a positive number of ms. Both players must use the same values. |
+| `validate`    | `(value) => boolean`: whether a submitted value is a valid result. Both players must use the same check.                    |
+| `signal`      | Optional `AbortSignal`. Aborting it fails the round with reason `"cancelled"`.                                              |
+| `diagnostics` | Optional, default `false`. Records timing events in `state.diagnostics`.                                                    |
 
-Phases are `preparing`, `active`, `result`, `complete`, `failed`. Result is
-`{ id, kind: "selection" | "timeout", value, rt }`; timeout has null value.
-`rt` is authority-local monotonic time from activation, not physical stimulus onset.
-Completion requires both result and feedback acknowledgments; consume completion only when
-`pendingWrites === 0`. Keep accepted results even if a later acknowledgment/write fails.
-The handle scores nothing, and has no renderer, shared clock or authority election.
+It returns a `RoundCoordinator`:
 
-Cumulative records use separate session keys per `(sessionId, authorityId, roundIndex)`
-so core push coalescing can skip phases without losing results or acknowledgments.
-Observers can skip active/result snapshots. Preparation, delivery, receipt, feedback and write
-confirmation have local bounds. Transport close, departure, cancellation, identity/restart
-or a lost record fail explicitly; none becomes a behavioral timeout. A frozen page cannot run
-its watchdog until resumed. Partitions may prevent result delivery or agreement on failure reasons.
-Protocol sender validation assumes cooperative authenticated participants; this is not a
-server-enforced protection against a member forging their own data.
+| Member                | Description                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `state`               | The current state: `{ roundId, phase, revision, result, failure, pendingWrites }`.                                                         |
+| `ready()`             | Tell the other page this one is ready. The round becomes active once both are.                                                             |
+| `submit(value)`       | Authority only. Commits `value` as the result before the response deadline, or a timeout after it. Returns whether a result was committed. |
+| `ack("result", id)`   | Confirm that this page received the result.                                                                                                |
+| `ack("feedback", id)` | Confirm that this page finished feedback, after receiving the result.                                                                      |
+| `subscribe(callback)` | Calls `callback` with the state now and on every change. Returns a function that unsubscribes.                                             |
+| `abort(reason?)`      | Fail the round (reason `"cancelled"` by default), keeping any accepted result.                                                             |
+| `dispose()`           | Remove its timers and subscriptions. Call it when you are done with the round.                                                             |
 
-Use the reference-game's [public factory hooks](../plugin-multiplayer-reference-game/README.md#coordinated-rounds-prototype)
-to connect the handle to normal plugin scoring, feedback and cleanup. No core or adapter changes
-are required by this prototype. Deployment lifecycle checks remain pending.
+`phase` moves through `"preparing"`, `"active"`, `"result"` and `"complete"`, or ends at `"failed"`. `result` is `{ id, kind, value, rt }`: `kind` is `"selection"` or `"timeout"`, `value` is `null` for a timeout, and `rt` is measured on the authority's page from the start of the active phase. The first result is final. Treat the round as done only when `phase` is `"complete"` and `pendingWrites` is `0`.
 
-For local diagnosis, set the handle option `diagnostics: true` (default false).
-`state.diagnostics` then contains monotonic timestamps, wall timestamps, configured budgets,
-write confirmations, phase transitions, accepted local acknowledgments, observed peer acknowledgment
-state and failure details. The existing watchdog records callback gaps of at least 1000ms and
-maximum monotonic/wall gaps. Only its actual interval callbacks count as watchdog samples;
-subscription-triggered deadline checks do not reset that measure. The last 128 events are retained,
-with `droppedEvents` reporting overflow. Diagnostics add no timers or shared transport fields,
-do not extend deadlines, and are local observations rather than clock synchronization evidence.
+A missed deadline, a member leaving, a closed connection, a restart or `abort()` fails the round, and `failure` (`{ reason, phase, reporter }`) records why. A failure is never turned into a timeout result, and a result accepted before the failure is kept. The coordinator does not score anything, and if the authority's page stalls, the round fails; the other page does not take over. It trusts the members' pages, so it does not protect against a participant forging their own data.
 
 ## For plugins
 
