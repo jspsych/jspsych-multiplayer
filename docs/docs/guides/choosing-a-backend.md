@@ -42,20 +42,14 @@ to collect data.
 ## How much data each backend holds
 
 Every write sends all of a participant's shared data, including what they wrote in earlier
-trials, and it stays there until the session ends. So a long study that shares a lot, such as
-many rounds of chat or drawing, can run into a backend's limit. When a write is too large, the
+trials. So a long study that shares a lot, such as many rounds of chat or drawing, can run into
+the backend's limit (the "Shared data capacity" row above). When a write is too large, the
 backend rejects it, and none of that participant's later writes reach the group either.
 
-- **Local** keeps the whole group's data in the browser's `localStorage`, which holds about
-  5 MB per site. That is plenty for testing.
-- **JATOS** keeps the whole group's data in one JATOS group session. The size limit is part of
-  the JATOS server's configuration; ask your JATOS administrator before running a long study.
-- **Firebase** allows each participant up to 128 KB with the adapter's recommended security
-  rules. You can raise the limit in your rules; Firebase itself allows several megabytes.
-
-Most studies share only choices, scores, and short messages and stay far below these limits.
-Keep response times and full trial records in jsPsych's own data, which is not shared. See
-[How much data you can share](../reference/multiplayer-api#how-much-data-you-can-share).
+To stay under the limit, share only what the other participants need to see, such as choices
+and scores, and keep response times and full trial records in jsPsych's own data, which is not
+shared. With JATOS, ask your JATOS administrator what the limit is before running a long study.
+See [How much data you can share](../reference/multiplayer-api#how-much-data-you-can-share).
 
 ## Local: for building and testing
 

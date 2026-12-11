@@ -15,13 +15,9 @@ need something different.
 ## How a departure is detected
 
 Each adapter reports which participants currently have an open connection. The core turns
-that into a **presence** status for every participant:
-
-| Status | Meaning |
-| --- | --- |
-| `connected` | The participant is connected. |
-| `away` | The participant's connection dropped. Brief network interruptions look like this, and the participant can still come back. |
-| `left` | The participant was away longer than the dropout timeout, or reloaded the page. `left` is final. |
+that into a [presence](how-it-works#presence) status for every participant: `connected`;
+`away` once their connection drops; and `left` once they have been away longer than the
+dropout timeout, or have reloaded the page.
 
 The dropout timeout defaults to 10 seconds. Change it when you connect, and use
 `onParticipantLeft` to react when someone leaves:
@@ -213,14 +209,3 @@ noticed. A partner who reloads is noticed at once, because the group sees the re
 The plugins need no changes for this: a barrier waiting on an `away` partner keeps waiting,
 and one waiting on a partner who reaches `left` ends with
 `multiplayer_outcome: "participant_left"`, just before `onParticipantLeft` ends the game.
-
-## Keeping trials apart
-
-Each trial has its own part of the shared data (its **trial scope**), so a ready flag or a
-choice from one trial doesn't satisfy a wait in a later one. The plugins need no keys or
-counters to keep their gates apart. See [How it works](how-it-works#each-trial-has-its-own-shared-data).
-
-If participants' timelines differ in shape, for example a gate that only some participants
-reach inside a `conditional_function`, name each shared trial's scope with the
-`multiplayer_scope` parameter so the names still match across participants (see
-[Scopes](../reference/multiplayer-api#naming-a-scope-with-multiplayer_scope)).

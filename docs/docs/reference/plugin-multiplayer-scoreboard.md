@@ -78,14 +78,14 @@ Participants with no valid score are left off the board rather than ranked last:
 "did not report", not "scored zero". Everyone else is sorted by score. Tied players share a rank
 and are listed in order of participant ID, so every participant sees the rows in the same order.
 
-## Several scoreboards
+## Across trials
 
-Each scoreboard trial shares scores in its own part of the shared data (its [trial
-scope](../guides/how-it-works)), so scores reported to an earlier board never count toward a later
-one. You don't need to name anything. Scores come from each participant's own jsPsych data, not
-from the shared data.
+Each scoreboard trial shares scores in its own part of the shared data (see
+[How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)), so scores reported to
+an earlier board don't count toward a later one. Scores come from each participant's own
+jsPsych data, not from the shared data.
 
-## Names from earlier trials
+### Names from earlier trials
 
 To show names that participants chose in an earlier trial, write them to the session scope, which
 lasts the whole session, and look them up in `display_label`. Its second argument is the session's
@@ -100,7 +100,7 @@ on_finish: (data) =>
 display_label: (id, group) => group[id]?.name ?? id,
 ```
 
-## Using the result in later trials
+### Using the result in later trials
 
 After the board is shown, these functions return this participant's result. They return
 `undefined` until a scoreboard has been shown.

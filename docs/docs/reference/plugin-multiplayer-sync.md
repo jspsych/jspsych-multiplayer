@@ -66,14 +66,11 @@ If `wait_for` throws, the trial fails rather than recording an outcome. If the e
 is aborted while the trial is waiting, the trial stops quietly: `on_timeout` isn't called and no
 data is recorded.
 
-## Each trial has its own shared data
+## Across trials
 
-During a trial, `jsPsych.multiplayer` reads and writes that trial's own part of the shared data.
-So `write_data` lands in this trial's part, `wait_for` sees only what participants wrote during
-this trial, and a value written at an earlier sync trial doesn't satisfy a later one.
-Participants running the same timeline share each trial's data, because the part is named by the
-trial's position in the timeline (or by the trial's `multiplayer_scope` parameter; see
-[How it works](../guides/how-it-works)).
+`write_data` goes to this trial's part of the shared data, and `wait_for` sees only that part,
+so a value written at an earlier sync trial doesn't satisfy a later one unless the two trials
+share a `multiplayer_scope` (see [How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)).
 
 To use a value in a later trial, save it in the trial's data (for example with `save_group: true`
 or in `on_finish`), or write it to the session's shared data, which lasts the whole session:

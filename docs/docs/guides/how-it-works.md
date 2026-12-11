@@ -92,19 +92,14 @@ Alongside the data, every participant has a **presence** status:
 | Status | Meaning |
 | --- | --- |
 | `connected` | The participant is connected. |
-| `away` | Their connection dropped. A brief network hiccup looks like this. |
-| `left` | They were away longer than the dropout timeout (10 seconds by default), or reloaded the page. |
-
-A participant whose connection comes back on the same page, after a network outage for
-example, becomes `connected` again, as long as they return before the dropout timeout. Once a
-participant is `left`, they stay `left`, and the whole group agrees on it. A participant who
-reloads has restarted the experiment, so the others count them as `left`.
-[Rejoining](handling-dropouts#rejoining) explains the details.
+| `away` | Their connection dropped. A brief network interruption looks like this, and the participant can still come back. |
+| `left` | They were away longer than the dropout timeout (10 seconds by default), or reloaded the page. `left` is final. |
 
 A participant's data stays in the shared data after they leave, so **count participants by
 presence, not by who has data**. Every condition function the plugins take, such as
-`wait_for`, receives the presence as its second argument for this reason. [Handling
-dropouts](handling-dropouts) covers what the plugins do when someone leaves.
+`wait_for`, receives the presence as its second argument for this reason.
+[Handling dropouts](handling-dropouts) covers how a departure is detected, what the plugins do
+when someone leaves, and when a participant can rejoin.
 
 ## Two kinds of trial
 
@@ -119,6 +114,21 @@ Most multiplayer trials follow one of two patterns:
    act whenever they like. `chat`, `draw` and `reference-game` work this way.
 
 The two kinds handle departures differently; see [Handling dropouts](handling-dropouts#which-participants-a-trial-depends-on).
+
+## Shared randomness and the shared clock
+
+Neither of these needs any participant to write to the shared data:
+
+- **Random values.** `jsPsych.multiplayer.random()`, `randomInt()`, `shuffle()` and `sample()`
+  give every participant in the group the same result for the same key, so the group can agree
+  on a condition or a stimulus order. Each group gets different values, because they are seeded
+  with the group's session ID. `Math.random()` and `jsPsych.randomization` still give each
+  participant different values. See
+  [Shared randomness](../reference/multiplayer-api#shared-randomness).
+- **The time.** `jsPsych.multiplayer.now()` reads a clock the whole group shares, for deadlines
+  and anything else that runs on a schedule. With Firebase and the local adapter, `now()`
+  agrees closely across the group; with JATOS, it is each computer's own clock, which can be
+  seconds off. See the [comparison of backends](choosing-a-backend#at-a-glance).
 
 ## What it does not do
 

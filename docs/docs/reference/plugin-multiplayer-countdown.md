@@ -81,11 +81,11 @@ With JATOS, each participant's countdown uses their own computer's time: if one 
 badly wrong (running behind by several seconds, say), the group's countdown can end early for
 everyone else. The `clock_synced` field records which case applied.
 
-## Each countdown starts a fresh clock
+## Across trials
 
-The start times live in the trial's own part of the shared data (its [trial
-scope](../guides/how-it-works)), so every countdown trial starts a new clock, including each
-repetition inside a loop. You don't need to name anything.
+The start times live in the trial's own part of the shared data (see
+[How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)), so every countdown
+trial starts a new clock, including each repetition inside a loop.
 
 To run **one clock across several trials**, give them the same `multiplayer_scope` (a parameter
 every trial accepts). A participant who already has a start time in that scope keeps it, so the
@@ -112,32 +112,6 @@ Inside a loop, build the name from something that changes each round, such as a 
 variable (`` multiplayer_scope: () => `round_${jsPsych.evaluateTimelineVariable("round")}` ``), so a new
 round doesn't pick up the previous round's expired clock.
 
-## Example
-
-A 30-second planning phase before each of five rounds, with a ready trial to line everyone up
-first:
-
-```js
-const roundTrials = {
-  timeline: [
-    {
-      type: jsPsychMultiplayerReady,
-      expected_players: 4,
-      stimulus: () =>
-        `<p>Round ${jsPsych.evaluateTimelineVariable("round")} is about to start.</p>`,
-    },
-    {
-      type: jsPsychMultiplayerCountdown,
-      duration: 30000,
-      stimulus: () => `<p>Round ${jsPsych.evaluateTimelineVariable("round")}: plan your move.</p>`,
-      prompt: "<p>The round starts when the timer reaches zero.</p>",
-    },
-    // … the round itself …
-  ],
-  timeline_variables: [{ round: 1 }, { round: 2 }, { round: 3 }, { round: 4 }, { round: 5 }],
-};
-```
-
 ## Showing the clock during another trial
 
 The clock's building blocks are also available as functions on `jsPsychMultiplayerCountdown`, so
@@ -162,4 +136,30 @@ const remaining = jsPsychMultiplayerCountdown.computeRemaining(
   jsPsych.multiplayer.now(),
 );
 clockElement.textContent = jsPsychMultiplayerCountdown.formatTime(remaining);
+```
+
+## Example
+
+A 30-second planning phase before each of five rounds, with a ready trial to line everyone up
+first:
+
+```js
+const roundTrials = {
+  timeline: [
+    {
+      type: jsPsychMultiplayerReady,
+      expected_players: 4,
+      stimulus: () =>
+        `<p>Round ${jsPsych.evaluateTimelineVariable("round")} is about to start.</p>`,
+    },
+    {
+      type: jsPsychMultiplayerCountdown,
+      duration: 30000,
+      stimulus: () => `<p>Round ${jsPsych.evaluateTimelineVariable("round")}: plan your move.</p>`,
+      prompt: "<p>The round starts when the timer reaches zero.</p>",
+    },
+    // … the round itself …
+  ],
+  timeline_variables: [{ round: 1 }, { round: 2 }, { round: 3 }, { round: 4 }, { round: 5 }],
+};
 ```

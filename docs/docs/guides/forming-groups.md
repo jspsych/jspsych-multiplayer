@@ -129,9 +129,3 @@ const ready = {
 Before the group is sealed, or with one link per group, these defaults aren't available: set the
 counts yourself, and gather the group with a lobby first. The
 [ultimatum game guide](ultimatum-game) shows that approach.
-
-## Shared randomness
-
-Each group gets its own session ID, so each group gets its own
-[shared random values](../reference/multiplayer-api#shared-randomness): the same for everyone in
-the group, and different from other groups.

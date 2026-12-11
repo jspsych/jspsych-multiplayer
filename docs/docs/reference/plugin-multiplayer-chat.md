@@ -51,8 +51,8 @@ timeline.push({
 | `show_roster` | `boolean` | `false` | Show a "Participants:" line above the log listing everyone in the group, with "(away)" after anyone whose connection has dropped and "(left)" after anyone who has left. |
 | `end_on_participant_left` | `boolean` | `true` | End the trial when another participant it depends on leaves (see [When someone leaves](#when-someone-leaves)). Set `false` to keep chatting with whoever remains. |
 
-`group` is the **trial's** shared data (see [Continuing a chat across
-trials](#continuing-a-chat-across-trials)) and `presence` is everyone's connection status. Both are
+`group` is the **trial's** shared data (see [Across trials](#across-trials)) and `presence` is
+everyone's connection status. Both are
 frozen, so read them but don't modify them. To show names or roles written in an earlier trial,
 read them from the session scope with `jsPsych.multiplayer.get(id, { scope: "session" })`.
 
@@ -89,9 +89,8 @@ or group can hold (see [Choosing a backend](../guides/choosing-a-backend)).
 
 ## When someone leaves
 
-The group tracks whether each participant is `connected`, `away` (their connection dropped,
-possibly for a moment), or `left` (gone for longer than the dropout timeout). By default the chat
-ends as soon as a participant it depends on reaches `left`, with
+By default the chat ends as soon as a participant it depends on reaches
+[`left`](../guides/how-it-works#presence), with
 `multiplayer_outcome: "participant_left"` and their ID in `left_participant`. In a [sealed
 group](../guides/forming-groups), it depends on every other member who hasn't left; otherwise, on
 the participants who were connected when the trial started. A participant who is only `away` does
@@ -101,10 +100,11 @@ If this participant's own connection is lost for good, the trial ends with
 `multiplayer_outcome: "connection_lost"` and the transcript seen up to that point. A message that
 fails to send is retried automatically.
 
-## Continuing a chat across trials
+## Across trials
 
-Messages are kept in the trial's own part of the shared data (its [trial
-scope](../guides/how-it-works)), so every chat trial starts with an empty log, even when the same
+Messages are kept in the trial's own part of the shared data (see
+[How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)), so every chat trial
+starts with an empty log, even when the same
 trial runs again in a loop. To continue one conversation across several trials (for example chat,
 then a decision, then more chat), give those trials the same `multiplayer_scope`:
 

@@ -28,11 +28,12 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: "category",
-      label: "Waiting and grouping",
+      label: "Waiting, timing and grouping",
       collapsed: false,
       items: [
         "reference/plugin-multiplayer-sync",
         "reference/plugin-multiplayer-ready",
+        "reference/plugin-multiplayer-countdown",
         "reference/plugin-multiplayer-role",
         "reference/plugin-multiplayer-match",
       ],
@@ -41,11 +42,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Group decisions and scores",
       collapsed: false,
-      items: [
-        "reference/plugin-multiplayer-choice",
-        "reference/plugin-multiplayer-scoreboard",
-        "reference/plugin-multiplayer-countdown",
-      ],
+      items: ["reference/plugin-multiplayer-choice", "reference/plugin-multiplayer-scoreboard"],
     },
     {
       type: "category",
