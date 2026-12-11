@@ -163,6 +163,4 @@ the player's four "wait for the host" points is one call to a shared `hostBarrie
 ## Packaging
 
 `npm run build:jatos:group-quiz` produces `dist/group-quiz-jatos.jzip` for import into JATOS — one
-study, one component, one link for everyone. See `scripts/build-jatos-group-quiz.js`. Until
-[jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694) ships, the bundled jsPsych core lacks
-`jsPsych.multiplayer`, so the archive imports cleanly but fails at `connect()`.
+study, one component, one link for everyone. See `scripts/build-jatos-group-quiz.js`.

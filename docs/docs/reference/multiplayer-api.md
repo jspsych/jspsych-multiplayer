@@ -12,9 +12,9 @@ nothing until you connect an adapter.
 
 Most experiments use it only for `connect()`; the plugins call the rest. It is available
 directly for the cases plugins do not cover. This page summarizes the API; the complete
-reference ships with jsPsych itself, in
-[jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694) (the `jsPsych.multiplayer`
-reference page and the "Multiplayer Adapter Development" page).
+reference ships with jsPsych itself (8.5.0 and later): the
+[`jsPsych.multiplayer` reference](https://www.jspsych.org/latest/reference/jspsych-multiplayer/)
+and the [adapter development guide](https://www.jspsych.org/latest/developers/adapter-development/).
 
 ## The shared data
 

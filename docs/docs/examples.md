@@ -15,7 +15,7 @@ more tabs of one browser.
 ## Running an example
 
 From a clone of the repository (see
-[Before the release](getting-started#before-the-release)):
+[Before the packages are published](getting-started#before-the-packages-are-published)):
 
 ```sh
 npm install && npm run build

@@ -3,10 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <title>jsPsychAdapterMultiplayerLocal Example</title>
-    <!-- jsPsych core must include the multiplayer API (jsPsych#3694), which is not in a release yet.
-         This loads the PR's preview build, pinned to #3694 commit f309a688 (preview SHA 49e6a93).
-         If the demo misbehaves against a newer #3694, re-pin — see examples/README.md. -->
-    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/dist/index.browser.min.js"></script>
+    <!-- jsPsych 8.5.0 and later include the multiplayer API. -->
+    <script src="https://unpkg.com/jspsych@8.5.0"></script>
     <!-- The adapter's own IIFE build. Run `npm run build` in this package first — the bundle below
          does not exist until you do. Once this package is published you could instead load it from
          a CDN:

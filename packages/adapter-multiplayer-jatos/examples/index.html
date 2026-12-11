@@ -3,9 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <title>jsPsychAdapterMultiplayerJatos Example</title>
-    <!-- The multiplayer API (jsPsych#3694) isn't in a jsPsych release yet, so load a preview build
-         of the PR, pinned to one build. Switch back to https://unpkg.com/jspsych once it's released. -->
-    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/dist/index.browser.min.js"></script>
+    <!-- jsPsych 8.5.0 and later include the multiplayer API. -->
+    <script src="https://unpkg.com/jspsych@8.5.0"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response"></script>
     <!-- JATOS serves jatos.js from the study root, but the study page has to load it itself; it is
          not injected automatically. Without this tag the `jatos` global is undefined and the adapter
@@ -16,7 +15,7 @@
     <script src="../dist/index.browser.min.js"></script>
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/css/jspsych.css"
+      href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css"
     />
   </head>
 

@@ -45,10 +45,10 @@
     "@jspsych-multiplayer/utils": "^0.0.0"
   },
   "peerDependencies": {
-    "jspsych": ">=8.0.0"
+    "jspsych": ">=8.5.0"
   },
   "devDependencies": {
-    "jspsych": "^8.0.0",
+    "jspsych": "^8.5.0",
     "@jspsych/config": "^3.3.4"
   }
 }

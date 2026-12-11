@@ -8,7 +8,7 @@ Use it as the lobby / waiting-room step at the start of a multiplayer timeline, 
 
 `plugin-multiplayer-sync` is a low-level barrier: you supply an arbitrary `wait_for` predicate and optional `write_data`. `plugin-multiplayer-ready` is a higher-level specialization that **owns the check-in UI** and the **"all members ready" condition** for you (see [Gates](#gates)). Reach for `sync` when you need a custom condition; reach for `ready` when you want a drop-in "I'm ready" lobby.
 
-> **Status:** requires the jsPsych multiplayer API from [jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694), which is not yet in a jsPsych release. On a jsPsych without `jsPsych.multiplayer`, the trial throws an error saying so.
+> **Status:** requires the jsPsych multiplayer API, in jsPsych 8.5.0 and later. On a jsPsych without `jsPsych.multiplayer`, the trial throws an error saying so.
 
 ## Prerequisites
 

@@ -18,7 +18,6 @@ import {
   multiplayerAsset,
   nodeModulesAsset,
   jspsychCoreRewrites,
-  printPre3694Caveat,
   rewriteAssetPaths,
   zipStudy,
 } from "./lib/build-jatos-study.js";
@@ -91,4 +90,3 @@ const zipName = "ultimatum-jatos.jzip";
 zipStudy({ distDir, assetsDir, jasFileName, studyDirName: STUDY_DIR_NAME, zipName });
 
 console.log(`\n  Import dist/${zipName} into JATOS via the Import Study button.`);
-printPre3694Caveat();

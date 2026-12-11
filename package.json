@@ -16,8 +16,7 @@
     "prepare": "husky install",
     "changeset": "changeset",
     "changeset:version": "changeset version && npm install && npm run update-unpkg-links && npm run update-readme",
-    "changeset:publish": "npm run build && changeset publish",
-    "vendor-jspsych": "node scripts/vendor-jspsych-preview.mjs"
+    "changeset:publish": "npm run build && changeset publish"
   },
   "dependencies": {
     "gulp": "^5.0.0",
@@ -32,7 +31,7 @@
     "@jspsych/plugin-html-keyboard-response": "^2.2.0",
     "husky": "^7.0.1",
     "import-sort-style-module": "^6.0.0",
-    "jspsych": "file:vendor/jspsych",
+    "jspsych": "^8.5.0",
     "lint-staged": "^17.7.0",
     "prettier": "^3.9.9",
     "prettier-plugin-import-sort": "^0.0.7"

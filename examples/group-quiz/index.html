@@ -7,9 +7,8 @@
     <!-- jatos.js is injected by JATOS at runtime; it provides the group session + channel this
          experiment runs over. -->
     <script src="jatos.js"></script>
-    <!-- jsPsych core MUST carry the multiplayer API (jsPsych#3694). The published `jspsych` on
-         unpkg does not yet, so this loads it as a placeholder — swap in a build of #3694 to run. -->
-    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/dist/index.browser.min.js"></script>
+    <!-- jsPsych 8.5.0 and later include the multiplayer API. -->
+    <script src="https://unpkg.com/jspsych@8.5.0"></script>
     <script src="https://unpkg.com/@jspsych/plugin-call-function"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response"></script>
@@ -21,7 +20,7 @@
          convenience, but see the security note in the header comment below. -->
     <script src="protocol.js"></script>
     <script src="questions.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/css/jspsych.css" />
+    <link rel="stylesheet" href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" />
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: sans-serif; background: #0f2b38; color: #fff; min-height: 100vh; }
@@ -138,8 +137,8 @@
     //
     // -----------------------------------------------------------------------------------------------
     // ILLUSTRATIVE example — it shows how the packages fit together; it is NOT runnable from a single
-    // browser tab today. To actually run it you need:
-    //   1. a jsPsych core that includes the multiplayer API (jsPsych#3694), not yet in a release;
+    // browser tab. To actually run it you need:
+    //   1. jsPsych 8.5.0 or later, which includes the multiplayer API;
     //   2. the JATOS environment (so the `jatos` global and a group study exist); and
     //   3. at least two real participants in the same JATOS group (one Host + one or more Players).
     //

@@ -4,7 +4,7 @@ A synchronized group timer for multiplayer jsPsych experiments, built on the mul
 
 Like [`plugin-multiplayer-chat`](../plugin-multiplayer-chat), it is built on the multiplayer API's real-time **`subscribe`** primitive: the trial stays open, re-resolves the consensus start whenever a new (lower) timestamp arrives, and re-renders the clock on a ~100 ms tick, ending when its own derived time reaches `duration`.
 
-> **Status:** requires the jsPsych multiplayer API from [jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694), which is not yet in a jsPsych release. On a jsPsych without `jsPsych.multiplayer`, the trial throws an error saying so.
+> **Status:** requires the jsPsych multiplayer API, in jsPsych 8.5.0 and later. On a jsPsych without `jsPsych.multiplayer`, the trial throws an error saying so.
 
 ## Prerequisites
 

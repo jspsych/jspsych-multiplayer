@@ -20,9 +20,7 @@ it owns the option UI and the "everyone has chosen" condition, and adds a reveal
 your own game: pass a `payoff` hook, or (the default) leave it off and derive payoffs from
 `choices_by_player` in `on_finish`.
 
-> **Status.** Requires the jsPsych multiplayer API
-> ([jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694)), which is not yet in a jsPsych
-> release, plus a network adapter (e.g. JATOS group sessions) and several real participants in the
+> **Status.** Requires the jsPsych multiplayer API, in jsPsych 8.5.0 and later, plus a network adapter (e.g. JATOS group sessions) and several real participants in the
 > same group. On a jsPsych without `jsPsych.multiplayer`, the trial throws an error saying so.
 
 ## Loading
