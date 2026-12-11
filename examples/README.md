@@ -48,29 +48,10 @@ identical either way.
 
 ### Running it
 
-Unlike the JATOS demos, this example needs **no server infrastructure** — but connecting any adapter
-still requires the multiplayer API from [jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694),
-which isn't in a jsPsych release yet.
+Unlike the JATOS demos, this example needs **no server infrastructure**. It loads jsPsych 8.5.0, the
+first release with the multiplayer API, from unpkg.
 
-#### Running it today: the #3694 preview build
-
-jsPsych's PR bot publishes a preview build of every commit on #3694 to the `preview/pr-3694` branch.
-This repo uses one preview build in two places, and the two must match:
-
-- **The examples** load it from jsDelivr. Every example's `<script>`/`<link>` tags carry the same
-  pinned commit SHA. A pinned URL keeps loading indefinitely, but it stays frozen at whatever that
-  commit shipped.
-- **The packages' builds and tests** use a copy in `vendor/jspsych`, which the root `jspsych`
-  devDependency points at. The JATOS archive scripts bundle this copy too.
-
-When #3694's API changes, update both together:
-
-1. Open [#3694](https://github.com/jspsych/jsPsych/pull/3694), find the bot comment titled
-   "📦 Preview build ready," and note the full SHA of the preview commit it links to.
-2. Run `npm run vendor-jspsych <sha>` and then `npm install` to refresh `vendor/jspsych`.
-3. Replace the old SHA with the new one across `examples/` and `docs/`.
-
-2. Build the multiplayer packages from the repo root (their `dist/` is gitignored, not checked in):
+1. Build the multiplayer packages from the repo root (their `dist/` is gitignored, not checked in):
 
    ```sh
    npm install && npm run build
@@ -82,14 +63,14 @@ When #3694's API changes, update both together:
    synchronous" fix by two hours, and the symptom looked like a jsPsych-core race condition rather
    than a stale artifact).
 
-3. Serve the repo over http(s) — **don't** open the file from a `file://` URL, where `localStorage`
+2. Serve the repo over http(s) — **don't** open the file from a `file://` URL, where `localStorage`
    origin behavior varies by browser:
 
    ```sh
    npx http-server .
    ```
 
-4. Open the printed URL to `examples/chat-room.html` in one tab. On first load the local adapter mints
+3. Open the printed URL to `examples/chat-room.html` in one tab. On first load the local adapter mints
    a fresh session and writes it into the URL as `?mp_session=…`. **Copy that full URL** (including
    `?mp_session=…`) into a second tab to bring another player into the same room. Opening the bare
    URL again would start a different session.
@@ -103,12 +84,6 @@ When #3694's API changes, update both together:
 
 The examples were updated for the 1.0 API (trial scopes, `multiplayer_outcome`, `restarted`) and
 have not yet been re-verified end to end in a browser since.
-
-#### Running it after jsPsych releases the API
-
-Once a jsPsych release includes the multiplayer API, swap the examples' jsPsych `<script>`/`<link>`
-tags back to the published `jspsych` package (e.g. `https://unpkg.com/jspsych`), point the root
-`jspsych` devDependency back at npm, and delete `vendor/`. Nothing else in the timelines changes.
 
 Because the local adapter is same-origin, same-browser, same-machine, this is a development and demo
 tool only — not for data collection. For real, multi-participant data use JATOS or another networked
@@ -210,7 +185,7 @@ The composition detail worth copying is the **barrier sandwich**:
 
 Run it the same way as `chat-room.html`: build the packages, serve the repo over http(s), open the
 printed URL in one tab, then a second tab with the same `?mp_session=` in the URL. See
-`chat-room.html`'s "Running it" section above for the jsDelivr preview build and step-by-step details.
+`chat-room.html`'s "Running it" section above for step-by-step details.
 
 ## `public-goods-local.html`
 
@@ -244,7 +219,7 @@ belongs to its own trial.
 
 Run it the same way as `chat-room.html`: build the packages, serve the repo over http(s), open the
 printed URL in one tab, then a second tab with the same `?mp_session=` in the URL. See
-`chat-room.html`'s "Running it" section above for the jsDelivr preview build and step-by-step details.
+`chat-room.html`'s "Running it" section above for step-by-step details.
 
 ## `draw-room.html`
 
@@ -284,7 +259,7 @@ the rest of the group.
 
 Run it the same way as `chat-room.html`: build the packages, serve the repo over http(s), open the
 printed URL in one tab, then a second tab with the same `?mp_session=` in the URL. See
-`chat-room.html`'s "Running it" section above for the jsDelivr preview build and step-by-step details.
+`chat-room.html`'s "Running it" section above for step-by-step details.
 
 ## `scoreboard-room.html`
 
@@ -482,9 +457,9 @@ auto-advance and a forced decision, which is a behavioral choice better made del
 
 ### Running it (`ultimatum-game-jatos.html`)
 
-This example is **illustrative** — it cannot run from a single browser tab today. It requires:
+This example is **illustrative** — it cannot run from a single browser tab. It requires:
 
-1. a jsPsych core that includes the multiplayer API ([jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694)), not yet in a released `jspsych`;
+1. jsPsych 8.5.0 or later, which includes the multiplayer API;
 2. the **JATOS** environment, so the `jatos` global and a group study exist; and
 3. at least **two** real participants (JATOS groups them in twos).
 
@@ -509,9 +484,8 @@ copies, since a JATOS study has to be self-contained), writes the `.jas` metadat
 `groupStudy: true` and a batch capped at two active members per group (see above), and zips the
 result. If you import the study some other way, set the batch's max active members to 2 yourself:
 without a cap, no group ever counts as full, so none is sealed and `waitForGroup()` waits until its
-timeout. The archive bundles the repo's jsPsych core, which is the vendored #3694 preview
-build (see `chat-room.html`'s "Running it" section), so the study runs against the same API as the
-examples.
+timeout. The archive bundles the jsPsych core installed in this repo (`jspsych` from npm), so the
+study runs against the same API as the examples.
 
 Two packaging gotchas (they apply to `build:jatos:group-quiz` too):
 
@@ -573,9 +547,9 @@ timer, and answer buttons instead of composing the scoreboard/countdown/choice p
 ### Running it
 
 Like `ultimatum-game-jatos.html`, this example is **illustrative** — it cannot run from a single
-browser tab today. It requires:
+browser tab. It requires:
 
-1. a jsPsych core that includes the multiplayer API ([jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694)), not yet in a released `jspsych`;
+1. jsPsych 8.5.0 or later, which includes the multiplayer API;
 2. the **JATOS** environment, so the `jatos` global and a group study exist; and
 3. at least **two** real participants in one JATOS group — one Host plus one or more Players.
 
@@ -626,7 +600,7 @@ against a real JATOS deployment.
 
 Run it the same way as `chat-room.html`: build the packages, serve the repo over http(s), open the
 file in one tab, then copy the full URL (including `?mp_session=…`) into a second tab. See
-`chat-room.html`'s "Running it" section above for the jsDelivr preview build and step-by-step details.
+`chat-room.html`'s "Running it" section above for step-by-step details.
 
 ## `ultimatum-game-firebase.html`
 

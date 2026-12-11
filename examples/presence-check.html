@@ -3,9 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <title>Presence check — jsPsych multiplayer</title>
-    <!-- The extension needs no multiplayer session, so any jsPsych 8 works. This page uses the same
-         pinned #3694 preview build as the other examples (see examples/README.md "Running it"). -->
-    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@1e77da41966f22832ee0d133d137d81b3e50639a/packages/jspsych/dist/index.browser.min.js"></script>
+    <!-- The extension needs no multiplayer session, so any jsPsych 8 works. -->
+    <script src="https://unpkg.com/jspsych@8.5.0"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response"></script>
     <script src="https://unpkg.com/@jspsych/plugin-survey-text"></script>
     <!-- Resolves once this repo is built; once published, load it from a CDN instead, e.g.
@@ -13,7 +12,7 @@
     <script src="../packages/extension-presence-check/dist/index.browser.min.js"></script>
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@1e77da41966f22832ee0d133d137d81b3e50639a/packages/jspsych/css/jspsych.css"
+      href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css"
     />
   </head>
 

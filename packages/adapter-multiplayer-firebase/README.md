@@ -10,7 +10,7 @@ It is a sibling of [`adapter-multiplayer-local`](../adapter-multiplayer-local) a
 | **`firebase`** | **any device, anywhere** | **a free Firebase project** | **real cross-device data collection** |
 | `jatos` | any device | a self-hosted JATOS server | lab-hosted studies |
 
-> **Status:** built against the jsPsych multiplayer API from [jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694), which is not yet in a jsPsych release. The adapter implements that API's `MultiplayerAdapter` and `MultiplayerConnection` interfaces, imported from `jspsych`. Experiments need a jsPsych build that includes `jsPsych.multiplayer`.
+> **Status:** built against the jsPsych multiplayer API in jsPsych 8.5.0 and later. The adapter implements that API's `MultiplayerAdapter` and `MultiplayerConnection` interfaces, imported from `jspsych`. Experiments need jsPsych 8.5.0 or later.
 
 ## Usage
 
