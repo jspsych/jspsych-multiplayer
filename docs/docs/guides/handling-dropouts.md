@@ -33,9 +33,9 @@ await jsPsych.multiplayer.connect(adapter, {
 });
 ```
 
-When one participant's browser counts someone as left, it tells the others. Any browser that
-has also lost the connection to that participant counts them as left at once. If that
-participant's connection comes back, their own session closes. Either way, every member ends up
+When one participant's browser counts someone as left, it tells the others, and every browser
+that shows that participant as `away` counts them as left at once. If that participant's
+connection comes back, their own session closes with a `connection_lost` error. Either way, every member ends up
 counting the same participant as left.
 
 How quickly an adapter notices a drop depends on the backend; see
@@ -86,9 +86,10 @@ on_finish: (data) => {
 
   Pass a list to depend on specific participants, or `[]` to ignore departures.
 - **Live trials** (`chat`, `draw`, `reference-game`) take `end_on_participant_left`,
-  default `true`: in a sealed group, the trial ends when any other member who hasn't left
-  leaves; otherwise, when a participant who was connected when it started leaves. Set it to
-  `false` to carry on with whoever remains.
+  default `true`. For `chat` and `draw`, the trial ends when any other member of a sealed group
+  who hasn't left leaves, or, before the group is sealed, when a participant who was connected
+  when it started leaves. A `reference-game` round ends only if its partner leaves before
+  feedback begins. Set it to `false` to carry on with whoever remains.
 
 ### Lobbies
 
@@ -160,8 +161,8 @@ How each adapter supports rejoining:
 ### Recipe: give a partner time to come back
 
 Because `left` is final, the way to give a partner more time is a longer dropout timeout.
-While the partner is only `away`, every trial that depends on them keeps waiting, so the game
-waits. A session-scope subscription can tell the participant what is going on, and
+While the partner is only `away`, barrier trials that depend on them keep waiting (their own
+`timeout` still applies), and live trials carry on without ending. A session-scope subscription can tell the participant what is going on, and
 `onParticipantLeft` ends the game if the partner doesn't return in time:
 
 ```js

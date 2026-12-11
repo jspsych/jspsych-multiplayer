@@ -106,14 +106,13 @@ Three things to plan for:
   With the adapter's `matchmaking` option, everyone opens one link and the adapter fills
   groups as participants arrive, as JATOS does. With `matchmaking`,
   `jsPsych.multiplayer.waitForGroup()` holds matched participants in a waiting room until their
-  group is full; with one link per group, use a lobby trial instead (see
+  group is sealed, which usually happens when it is full; with one link per group, use a lobby trial instead (see
   [Forming groups](../reference/adapter-multiplayer-firebase#forming-groups)).
 - **The configuration is public.** Anyone can read it from your experiment's page. The
   security rules are what protect the data, so always deploy them, from the
   [adapter's page](../reference/adapter-multiplayer-firebase#deploy-the-security-rules). The
   rules let each participant write only their own data: every connection claims its
-  participant ID, and only that sign-in can write it. If you are upgrading from 0.x, see
-  [Upgrading from 0.x](upgrading).
+  participant ID, and only that sign-in can write it.
 - **Recruitment and saving the jsPsych data are up to you.** Firebase only carries the shared
   data between participants. Save each participant's jsPsych data the way you would in a
   single-player study, for example with [DataPipe](https://pipe.jspsych.org/).

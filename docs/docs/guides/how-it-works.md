@@ -30,10 +30,10 @@ Three rules govern it.
    another participant's data.
 2. **Everyone can read everyone's data.** Trials read it when they need it, or re-draw every
    time it changes.
-3. **Each browser works out group decisions itself.** When the group has to agree on
-   something, such as who is the proposer or who is paired with whom, every participant's
-   browser runs the same calculation on the same shared data and gets the same answer. No
-   participant's browser is in charge, so these decisions don't depend on any one participant
+3. **Each browser works out group decisions itself.** When every participant needs the same
+   answer, such as who is the proposer or who is paired with whom, each browser runs the same
+   calculation on the shared data. Once they all have the same data, they get the same answer.
+   No participant's browser is in charge, so these decisions don't depend on any one participant
    staying connected.
 
 ## Each trial has its own shared data
@@ -114,8 +114,8 @@ dropouts](handling-dropouts) covers what the plugins do when someone leaves.
 
 Most multiplayer trials follow one of two patterns:
 
-1. **Barrier trials.** A participant shares a value, then waits until a condition over the
-   whole group is true: everyone is ready, both players have chosen, the proposer has made an
+1. **Barrier trials.** A participant shares a value, then waits until a condition on the
+   shared data is true: everyone is ready, both players have chosen, the proposer has made an
    offer. Ultimatum games, prisoner's dilemmas, public-goods games and group quizzes are
    sequences of these. [`multiplayer-sync`](../reference/plugin-multiplayer-sync) is the
    general version; `ready`, `role`, `match`, `choice` and `scoreboard` are specialised ones.
@@ -131,8 +131,8 @@ The two kinds handle departures differently; see [Handling dropouts](handling-dr
   that waits for enough of them.
 - **It cannot hide information from participants.** Every participant's browser can read the
   whole shared data, so a technically skilled participant could read their partner's private
-  value. If your design needs a value that participants can't read, it needs a server that
-  holds it.
+  value. To keep a value from the other participants, don't put it in the shared data. If no
+  participant's browser may have the value, it needs a server that holds it.
 - **It does not run game logic on a server.** Everything is computed in the participants'
   browsers, the same way on each one.
 

@@ -7,9 +7,10 @@ description: The core multiplayer API — the methods plugins and experiments us
 
 # `jsPsych.multiplayer`
 
-The multiplayer API is a module on the jsPsych instance, alongside `jsPsych.data`, in jsPsych
-8.5.0 and later. In an experiment that never calls `connect()`, it has no effect. Until
-`connect()` resolves, its methods throw a `not_connected` error.
+The multiplayer API is a module on the jsPsych instance, alongside `jsPsych.data`. In an
+experiment that never calls `connect()`, it has no effect. Until `connect()` resolves, its
+methods throw or reject with a `not_connected` error, except `disconnect()`, which cancels a
+pending `connect()`, and its properties are `null` or `false`.
 
 Most experiments use it only for `connect()`; the plugins call the rest. It is available
 directly for the cases plugins do not cover. This page summarizes the API; the complete
@@ -181,9 +182,9 @@ The session tracks whether each participant is still in the group:
 
 - **`left` is final.** A participant who has left stays `left`, even if their connection comes
   back.
-- **The group agrees on it.** When one participant sees someone leave, they tell the rest of
-  the group, and the others who have also lost sight of that participant count them as left
-  at once. A participant the group counted as left finds out when their connection recovers:
+- **Every member ends up counting them as `left`.** When one participant's browser counts
+  someone as left, it tells the others, and every browser that shows that participant as
+  `away` counts them as left at once. A participant the group counted as left finds out when their connection recovers:
   their session closes with a `connection_lost` error.
 - **Your own dropouts don't count against others.** While your connection is down, the
   session stops its dropout timers for the other participants. When your connection comes
@@ -301,8 +302,8 @@ number all mean "no limit".
 ### `connect(adapter, options?): Promise<void>`
 
 Opens a session with the adapter and makes it the current session. Call and await it
-**before** `jsPsych.run()`; until it resolves, every other method throws or rejects with a
-`not_connected` error.
+**before** `jsPsych.run()`; until it resolves, every other method except `disconnect()` throws
+or rejects with a `not_connected` error.
 
 ```js
 const jsPsych = initJsPsych();
