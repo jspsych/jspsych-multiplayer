@@ -48,11 +48,11 @@ published:
 - **jsPsych** loads from unpkg, as in the code below.
 - **The multiplayer packages** load from a local build. Clone the repository and build them:
 
-```sh
-git clone https://github.com/jspsych/jspsych-multiplayer.git
-cd jspsych-multiplayer
-npm install && npm run build
-```
+  ```sh
+  git clone https://github.com/jspsych/jspsych-multiplayer.git
+  cd jspsych-multiplayer
+  npm install && npm run build
+  ```
 
   Then make a folder in the repository, for example `my-experiment/`, and put your HTML file
   there. The script tags below point from that folder to the built packages.
@@ -82,7 +82,7 @@ Create `my-experiment/first-trial.html`:
     />
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2"></script>
 
-    <!-- The backend, and one multiplayer plugin (see "Before the packages are released") -->
+    <!-- The backend, and one multiplayer plugin (see "Before the packages are published") -->
     <script src="../packages/adapter-multiplayer-local/dist/index.browser.min.js"></script>
     <script src="../packages/plugin-multiplayer-sync/dist/index.browser.min.js"></script>
   </head>
