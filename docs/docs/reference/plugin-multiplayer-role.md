@@ -9,8 +9,8 @@ description: Give each participant in the group a role, such as proposer or resp
 
 A role trial hands out roles: proposer and responder, leader and followers, sender and receiver.
 Every participant's browser works out the full assignment on its own, from the same shared data
-and the same rules, so all of them arrive at the same answer without a server deciding. Later
-trials branch on the result with `jsPsychMultiplayerRole.getMyRole()`.
+and the same rules, so all of them arrive at the same answer. Later trials branch on the result
+with `jsPsychMultiplayerRole.getMyRole()`.
 
 You choose how participants are ordered into roles: by when they joined, at random, rotating
 each round, or by a value each participant carries (a score, a condition).

@@ -2,13 +2,14 @@
 id: how-it-works
 title: How it works
 sidebar_label: How it works
-description: The shared data every multiplayer trial reads and writes, the rules that govern it, and how participants agree without a server deciding for them.
+description: The shared data every multiplayer trial reads and writes, who can write it, how it is divided between trials, and how the group tracks who is still connected.
 ---
 
 # How it works
 
-Every multiplayer trial reads and writes one shared object. Once you know its rules, you can
-predict what any plugin will do, and write conditions of your own.
+Every multiplayer trial reads and writes one shared object. This page explains who can write
+it, how it is divided between trials, how the group tracks who is still connected, and what the
+multiplayer API does not do.
 
 ## The shared data
 
@@ -25,21 +26,19 @@ the group can read. Together, these form the group's shared data, keyed by parti
 
 Three rules govern it.
 
-1. **A participant can only write their own data.** Two participants can never overwrite each
-   other's data.
+1. **A participant can only write their own data.** One participant's write doesn't change
+   another participant's data.
 2. **Everyone can read everyone's data.** Trials read it when they need it, or re-draw every
    time it changes.
-3. **Group decisions are computed, not negotiated.** When the group has to agree on something,
-   such as who is the proposer or who is paired with whom, every participant's browser runs
-   the same calculation on the same shared data and gets the same answer. No participant's
-   browser is in charge, so no single dropout can leave the others stuck.
+3. **Each browser works out group decisions itself.** When every participant needs the same
+   answer, such as who is the proposer or who is paired with whom, each browser runs the same
+   calculation on the shared data. Once they all have the same data, they get the same answer.
 
 ## Each trial has its own shared data
 
-The shared data is split into **scopes**. Each trial gets a fresh, empty scope of its own,
-and while the trial runs, everything it reads and writes goes there. When the trial ends, the
-next trial starts with a clean slate. This is why a choice made in round 1 can never be
-mistaken for a choice in round 2, even though both are stored as `choice`.
+The shared data is split into **scopes**. By default, each trial reads and writes in its own
+scope. A choice made in round 1 doesn’t count toward round 2 unless you give both trials the
+same `multiplayer_scope`.
 
 Participants running the same timeline share each trial's scope automatically: the scope is
 named after the trial's position in the timeline, so the fifth trial is the same scope for
@@ -109,15 +108,17 @@ dropouts](handling-dropouts) covers what the plugins do when someone leaves.
 
 ## Two kinds of trial
 
-Every paradigm built so far uses one of two patterns:
+Most multiplayer trials follow one of two patterns:
 
-1. **Wait for the group.** A participant shares a value, then waits until a condition over
-   the whole group is true: everyone is ready, both players have chosen, the proposer has
-   made an offer. Ultimatum games, prisoner's dilemmas, public-goods games and group quizzes
-   are sequences of these. [`multiplayer-sync`](../reference/plugin-multiplayer-sync) is the
+1. **Barrier trials.** A participant shares a value, then waits until a condition on the
+   shared data is true: everyone is ready, both players have chosen, the proposer has made an
+   offer. Ultimatum games, prisoner's dilemmas, public-goods games and group quizzes are
+   sequences of these. [`multiplayer-sync`](../reference/plugin-multiplayer-sync) is the
    general version; `ready`, `role`, `match`, `choice` and `scoreboard` are specialised ones.
-2. **Live.** The trial re-draws every time the shared data changes, and participants act
-   whenever they like: chat, a shared canvas, a reference game, a live scoreboard.
+2. **Live trials.** The trial re-draws every time the shared data changes, and participants
+   act whenever they like. `chat`, `draw` and `reference-game` work this way.
+
+The two kinds handle departures differently; see [Handling dropouts](handling-dropouts#which-participants-a-trial-depends-on).
 
 ## What it does not do
 
@@ -126,7 +127,8 @@ Every paradigm built so far uses one of two patterns:
   that waits for enough of them.
 - **It cannot hide information from participants.** Every participant's browser can read the
   whole shared data, so a technically skilled participant could read their partner's private
-  value. If your design needs a value to be truly hidden, it needs a server that holds it.
+  value. To keep a value from the other participants, don't put it in the shared data. If no
+  participant's browser may have the value, it needs a server that holds it.
 - **It does not run game logic on a server.** Everything is computed in the participants'
   browsers, the same way on each one.
 

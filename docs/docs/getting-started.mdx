@@ -40,8 +40,10 @@ Everything else in the experiment is ordinary jsPsych.
 ## Before the packages are published
 
 The multiplayer packages need jsPsych 8.5.0 or later, which includes the
-`jsPsych.multiplayer` API. Most of the packages are not on npm yet, so until they are, load
-them from a local build:
+`jsPsych.multiplayer` API. The versions of the packages that work with jsPsych 8.5.0 are not on
+npm yet. Some of the packages have older 0.x versions on npm, written for an earlier version of
+the API; they don't work with jsPsych 8.5.0, so don't install them. Until the new versions are
+published:
 
 - **jsPsych** loads from unpkg, as in the code below.
 - **The multiplayer packages** load from a local build. Clone the repository and build them:
@@ -56,8 +58,8 @@ them from a local build:
   there. The script tags below point from that folder to the built packages.
 
 Once the packages are published, the multiplayer tags become
-`https://unpkg.com/@jspsych-multiplayer/<package>@<version>` URLs. The rest of this page stays
-the same.
+`https://unpkg.com/@jspsych-multiplayer/<package>@<version>` URLs, and your HTML file no longer
+needs to be inside the repository. The code on this page stays the same.
 
 ## Build the experiment
 
@@ -80,7 +82,7 @@ Create `my-experiment/first-trial.html`:
     />
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2"></script>
 
-    <!-- The backend, and one multiplayer plugin -->
+    <!-- The backend, and one multiplayer plugin (see "Before the packages are published") -->
     <script src="../packages/adapter-multiplayer-local/dist/index.browser.min.js"></script>
     <script src="../packages/plugin-multiplayer-sync/dist/index.browser.min.js"></script>
   </head>

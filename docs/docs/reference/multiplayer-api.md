@@ -7,8 +7,10 @@ description: The core multiplayer API — the methods plugins and experiments us
 
 # `jsPsych.multiplayer`
 
-The multiplayer API is a module on the jsPsych instance, alongside `jsPsych.data`. It does
-nothing until you connect an adapter.
+The multiplayer API is a module on the jsPsych instance, alongside `jsPsych.data`. In an
+experiment that never calls `connect()`, it has no effect. Until `connect()` resolves, its
+methods throw or reject with a `not_connected` error, except `disconnect()`, which cancels a
+pending `connect()`, and its properties are `null` or `false`.
 
 Most experiments use it only for `connect()`; the plugins call the rest. It is available
 directly for the cases plugins do not cover. This page summarizes the API; the complete
@@ -180,12 +182,13 @@ The session tracks whether each participant is still in the group:
 
 - **`left` is final.** A participant who has left stays `left`, even if their connection comes
   back.
-- **The group agrees on it.** When one participant sees someone leave, they tell the rest of
-  the group, and the others who have also lost sight of that participant count them as left
-  at once. A participant the group counted as left finds out when their connection recovers:
-  their session closes with a `connection_lost` error.
-- **Your own dropouts don't count against others.** While your connection is down, the
-  session pauses everyone else's dropout timers.
+- **How browsers learn who left.** When one browser marks a participant as `left`, it shares
+  that update with the group. If another browser still has the participant marked `away` when
+  it receives the update, it changes their status to `left`. If the participant reconnects and
+  sees that the group has marked them as `left`, their session closes with a `connection_lost` error.
+- **Your browser resets its dropout timers when you reconnect.** When your connection
+  drops, your browser clears its timers for other participants. When you reconnect, it
+  gives each participant it still marks as `away` the full dropout timeout again.
 - **A participant's data stays after they leave,** so count participants by presence, not by
   who has data.
 
@@ -299,8 +302,8 @@ number all mean "no limit".
 ### `connect(adapter, options?): Promise<void>`
 
 Opens a session with the adapter and makes it the current session. Call and await it
-**before** `jsPsych.run()`; until it resolves, every other method throws or rejects with a
-`not_connected` error.
+**before** `jsPsych.run()`; until it resolves, every other method except `disconnect()` throws
+or rejects with a `not_connected` error.
 
 ```js
 const jsPsych = initJsPsych();
@@ -425,8 +428,8 @@ checks the current state first, so an already-true condition resolves at once.
 | `scope` | `"trial"` or `"session"`. See [Scopes](#scopes). |
 | `signal` | An `AbortSignal` that cancels the wait. |
 
-The second argument must be an object; the older `wait(condition, 30000)` form rejects with a
-`TypeError`. The promise rejects with a `MultiplayerError` whose `code` is `timeout`,
+The second argument must be an object: a number, as in `wait(condition, 30000)`, rejects with
+a `TypeError`. The promise rejects with a `MultiplayerError` whose `code` is `timeout`,
 `participant_left`, `cancelled`, or `connection_lost` (see [Errors](#errors)), or with whatever
 `condition` throws. Write conditions that stay true once they become true.
 
@@ -533,4 +536,6 @@ interface MultiplayerConnection {
 - **Timeouts belong to the API.** `connectTimeout` and `reconnectTimeout` are handled by
   `jsPsych.multiplayer.connect()`, so adapters don't need options of their own for them.
 
-The "Multiplayer Adapter Development" page in jsPsych covers each method in detail.
+jsPsych's
+[Multiplayer Adapter Development](https://www.jspsych.org/latest/developers/adapter-development/)
+page covers each method in detail.

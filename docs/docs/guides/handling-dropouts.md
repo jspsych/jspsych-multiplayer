@@ -7,10 +7,10 @@ description: How the multiplayer plugins detect a participant who leaves, what t
 
 # Handling dropouts
 
-Participants close tabs, lose their connection, and walk away. A multiplayer experiment
-has to notice and move on, rather than leave the others waiting forever. This page covers
-how the core API detects a departure, the conventions every plugin in this repository
-follows, and how to set up the few trials that need something different.
+A participant may close the tab, lose their connection, or reload the page partway through a
+multiplayer experiment. This page covers how the others' browsers detect it, what the plugins
+do when someone leaves, when a participant can rejoin, and how to set up the few trials that
+need something different.
 
 ## How a departure is detected
 
@@ -33,15 +33,17 @@ await jsPsych.multiplayer.connect(adapter, {
 });
 ```
 
-The whole group agrees on who has left. When one participant sees someone leave, they tell
-the others, so everyone's trials react to the same departure.
+When one browser marks a participant as `left`, it shares that update with the group.
+If another browser still has the participant marked `away` when it receives the update,
+it changes their status to `left`. If the participant reconnects and sees that the group
+has marked them as `left`, their session closes with a `connection_lost` error.
 
 How quickly an adapter notices a drop depends on the backend; see
-[Choosing a backend](choosing-a-backend). Two consequences apply everywhere:
+[Choosing a backend](choosing-a-backend). With every backend:
 
-- **Data outlives participants.** A participant's data stays in the shared data after they
-  leave. Count participants with `presence`, which every `wait_for`, `ready`, and `end_when`
-  callback receives as its second argument, not by counting the entries in the shared data.
+- **Use `presence` to count who is still in the group.** A participant's entry stays in the
+  shared data after they leave. The `wait_for`, `ready`, and `end_when` callbacks receive
+  `presence` as their second argument.
 - **A departure is not a timeout.** A slow participant who stays connected is never marked
   `left`. Keep timeouts for participants who are present but never act.
 
@@ -74,19 +76,26 @@ on_finish: (data) => {
 
 ### Which participants a trial depends on
 
-- **Barrier plugins** (`sync`, `ready`, `choice`, `match`, `role`, `scoreboard`) take a
+In a [sealed group](forming-groups#forming-then-sealed), membership is fixed and no new
+participants can join.
+
+- **Barrier trials** (`sync`, `ready`, `choice`, `match`, `role`, `scoreboard`) take a
   `participants` parameter. The default, `null`, means:
-  - in a [sealed group](forming-groups), every other member who hasn't left, including
+  - in a sealed group, every other member who hasn't left, including
     members who are only `away` (they may come back);
   - otherwise, every other participant who is `connected` when the wait starts.
     Participants who are only `away` at that moment are left out: before the group is sealed,
     someone whose connection dropped may never come back, and their place can go to someone new.
 
   Pass a list to depend on specific participants, or `[]` to ignore departures.
-- **Live plugins** (`chat`, `draw`, `reference-game`) take `end_on_participant_left`,
-  default `true`: in a sealed group, the trial ends when any other member who hasn't left
-  leaves; otherwise, when a participant who was connected when it started leaves. Set it to
-  `false` to carry on with whoever remains.
+- **Live trials** (`chat`, `draw`, `reference-game`) take `end_on_participant_left`,
+  which defaults to `true`. At the start of a `chat` or `draw` trial, the plugin checks
+  whether the group is sealed. In a sealed group, the trial depends on every other member
+  who hasn't left. Before the group is sealed, it depends on the other participants who are
+  `connected` when the trial starts. The trial ends if any of those participants is marked
+  `left`. In `reference-game`, a departure ends the round if the partner leaves before
+  feedback begins. Set `end_on_participant_left` to `false` to keep the trial running after
+  a departure.
 
 ### Lobbies
 
@@ -158,8 +167,8 @@ How each adapter supports rejoining:
 ### Recipe: give a partner time to come back
 
 Because `left` is final, the way to give a partner more time is a longer dropout timeout.
-While the partner is only `away`, every trial that depends on them keeps waiting, so the game
-simply pauses. A session-scope subscription can tell the participant what is going on, and
+While the partner is only `away`, barrier trials that depend on them keep waiting (their own
+`timeout` still applies), and live trials carry on without ending. A session-scope subscription can tell the participant what is going on, and
 `onParticipantLeft` ends the game if the partner doesn't return in time:
 
 ```js
@@ -208,7 +217,7 @@ and one waiting on a partner who reaches `left` ends with
 ## Keeping trials apart
 
 Each trial has its own part of the shared data (its **trial scope**), so a ready flag or a
-choice from one trial can never satisfy a wait in a later one. The plugins need no keys or
+choice from one trial doesn't satisfy a wait in a later one. The plugins need no keys or
 counters to keep their gates apart. See [How it works](how-it-works#each-trial-has-its-own-shared-data).
 
 If participants' timelines differ in shape, for example a gate that only some participants

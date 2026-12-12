@@ -70,7 +70,7 @@ data is recorded.
 
 During a trial, `jsPsych.multiplayer` reads and writes that trial's own part of the shared data.
 So `write_data` lands in this trial's part, `wait_for` sees only what participants wrote during
-this trial, and a value written at an earlier sync trial can never satisfy a later one.
+this trial, and a value written at an earlier sync trial doesn't satisfy a later one.
 Participants running the same timeline share each trial's data, because the part is named by the
 trial's position in the timeline (or by the trial's `multiplayer_scope` parameter; see
 [How it works](../guides/how-it-works)).
