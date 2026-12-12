@@ -2,7 +2,7 @@
 id: how-it-works
 title: How it works
 sidebar_label: How it works
-description: The shared data every multiplayer trial reads and writes, who can write it, how it is divided between trials, and how the group tracks who is still connected.
+description: The shared data every multiplayer trial reads and writes, who can write it, how it is divided between trials, how the group tracks who is still connected, and how participants get the same random values and time.
 ---
 
 # How it works

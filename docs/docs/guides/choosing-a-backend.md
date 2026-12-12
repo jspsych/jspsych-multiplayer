@@ -37,7 +37,7 @@ to collect data.
 | Clock used by `now()` | Same computer clock for all tabs | Each participant's own computer clock | Estimate of Firebase server time |
 | Cost | free | your server | free tier, then pay per use |
 | Recruitment and data storage | — | built into JATOS | yours to arrange |
-| Use it for | building, testing, demos | labs that already run JATOS | cross-device studies without a server |
+| Use it for | building, testing, demos | labs that already run JATOS | cross-device studies without your own server |
 
 ## How much data each backend holds
 
@@ -57,8 +57,8 @@ See [How much data you can share](../reference/multiplayer-api#how-much-data-you
 of **one browser on one computer**. It cannot connect participants on different computers, so
 it is never the backend for a real study.
 
-It is the fastest way to develop: no server, no account, instant reloads. Every example and
-guide on this site uses it. Open one tab per participant, and copy the page address, including
+It is the fastest way to develop: no server, no account, instant reloads. Getting started and
+most of the examples use it. Open one tab per participant, and copy the page address, including
 its `?mp_session=…`, from the first tab into the others.
 
 ## JATOS: if your lab runs JATOS
@@ -86,7 +86,7 @@ waiting room (see [Forming groups](forming-groups)). How long to wait for the co
 for a dropped connection to come back, is set with jsPsych's own `connectTimeout` and
 `reconnectTimeout` options to `connect()`.
 
-## Firebase: cross-device without a server
+## Firebase: cross-device without your own server
 
 [`adapter-multiplayer-firebase`](../reference/adapter-multiplayer-firebase) keeps the shared
 data in a Google Firebase Realtime Database. You create a free Firebase project, paste its
