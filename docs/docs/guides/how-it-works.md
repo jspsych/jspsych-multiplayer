@@ -117,8 +117,6 @@ The two kinds handle departures differently; see [Handling dropouts](handling-dr
 
 ## Shared randomness and the shared clock
 
-Each browser computes these values itself:
-
 - **Random values.** `jsPsych.multiplayer.random()`, `randomInt()`, `shuffle()` and `sample()`
   give every participant in the group the same result when they make the same call with the
   same key, for example to pick the group's condition or stimulus order. By default each group
@@ -126,12 +124,12 @@ Each browser computes these values itself:
   `randomSeed` to `connect()` to give every group the same values. `Math.random()` and
   `jsPsych.randomization` are not shared between participants. See
   [Shared randomness](../reference/multiplayer-api#shared-randomness).
-- **The time.** `jsPsych.multiplayer.now()` gives the time to measure deadlines against. With
-  Firebase it reads Firebase's server time, and with the local adapter every tab reads the same
-  computer's clock. With JATOS it is each participant's own computer clock, which may be set
-  wrong; `clockSynced` is `false` there. To share a deadline, one participant writes a start
-  time from `now()` and the others compute from it. See
-  [Shared clock](../reference/multiplayer-api#shared-clock).
+- **Shared deadlines.** One participant writes a start time from `jsPsych.multiplayer.now()`
+  to the shared data. Each participant can then use that start time and their own call to
+  `now()` to calculate how much time is left. With Firebase, `now()` estimates server time
+  using the offset Firebase reports. With the local adapter, every tab uses the same
+  computer's clock. With JATOS, each participant uses their own computer's clock and
+  `clockSynced` is `false`. See [Shared clock](../reference/multiplayer-api#shared-clock).
 
 ## What jsPsych Multiplayer does not do
 

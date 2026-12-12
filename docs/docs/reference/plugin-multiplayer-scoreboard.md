@@ -80,11 +80,11 @@ and are listed in order of participant ID, so every participant sees the rows in
 
 ## Across trials
 
-Each scoreboard trial shares scores in its own part of the shared data (see
-[How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)), so scores reported to
-an earlier board don't count toward a later one unless the two trials have the same
-`multiplayer_scope`. Each participant's score is the value of the `score` parameter, for
-example a total calculated from their own jsPsych data.
+A later scoreboard can use scores reported to an earlier one if both trials share the same
+`multiplayer_scope`. When a participant reports a new score in that scope, it replaces their
+previous score. See [How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)
+for how trials share data. Set each participant's score with the `score` parameter. For
+example, you can calculate a total from their jsPsych data.
 
 ### Names from earlier trials
 

@@ -84,9 +84,9 @@ called and no data is recorded.
 ## How choices are counted
 
 When a participant chooses, the plugin merges `{ choice: { index, label } }` into their part of
-the trial's shared data. The wait ends once `expected_players` participants who haven't left
-have chosen in this trial. The outcome counts the same participants: a participant who chose
-and then left before the wait ended is not included.
+the trial's shared data. The plugin waits for valid choices from at least `expected_players`
+participants who haven’t left. When it tallies the choices, it leaves out choices from other
+participants marked `left`.
 
 ## Across trials
 

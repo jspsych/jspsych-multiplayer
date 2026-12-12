@@ -34,7 +34,7 @@ to collect data.
 | Setup | none | a JATOS group study | a Firebase project and its security rules |
 | Who forms groups | you, by sharing a link | JATOS | you, by sharing a link, or the adapter with `matchmaking` |
 | Shared data capacity | about 5 MB for the whole group (browser `localStorage`) | the JATOS group session's limit, set by your JATOS server | 128 KB per participant with the recommended rules (can be raised) |
-| Shared clock (`now()`) | exact (one computer) | **no**: each computer's own clock | yes, Firebase's server time |
+| Clock used by `now()` | Same computer clock for all tabs | Each participant's own computer clock | Estimate of Firebase server time |
 | Cost | free | your server | free tier, then pay per use |
 | Recruitment and data storage | — | built into JATOS | yours to arrange |
 | Use it for | building, testing, demos | labs that already run JATOS | cross-device studies without a server |
