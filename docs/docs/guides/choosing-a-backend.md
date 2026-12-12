@@ -103,11 +103,10 @@ Three things to plan for:
 
 - **Choose how groups form.** By default, everyone who opens the experiment with the same
   `?mp_session=` value in the address is in the same group, so each group needs its own link.
-  With the adapter's `matchmaking` option, everyone opens one link and the adapter fills
-  groups as participants arrive, as JATOS does. With `matchmaking`,
-  `jsPsych.multiplayer.waitForGroup()` holds matched participants in a waiting room until their
-  group is sealed, which usually happens when it is full; with one link per group, use a lobby trial instead (see
-  [Forming groups](../reference/adapter-multiplayer-firebase#forming-groups)).
+  Use a lobby trial to wait for participants to join. With `matchmaking`, everyone opens one
+  link and the adapter fills groups as participants arrive. Use
+  `jsPsych.multiplayer.waitForGroup()` to wait until the adapter seals the group, usually
+  when it fills. See [Forming groups](../reference/adapter-multiplayer-firebase#forming-groups).
 - **The configuration is public.** Anyone can read it from your experiment's page. The
   security rules are what protect the data, so always deploy them, from the
   [adapter's page](../reference/adapter-multiplayer-firebase#deploy-the-security-rules). The

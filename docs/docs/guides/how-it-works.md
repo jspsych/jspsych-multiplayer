@@ -33,16 +33,12 @@ Three rules govern it.
 3. **Each browser works out group decisions itself.** When every participant needs the same
    answer, such as who is the proposer or who is paired with whom, each browser runs the same
    calculation on the shared data. Once they all have the same data, they get the same answer.
-   No participant's browser is in charge, so these decisions don't depend on any one participant
-   staying connected.
 
 ## Each trial has its own shared data
 
-The shared data is split into **scopes**. Each trial gets a fresh, empty scope of its own,
-and while the trial runs, everything it reads and writes goes there. When the trial ends, the
-next trial starts with a clean slate. So a choice made in round 1 doesn't count as a choice in
-round 2, even though both are stored as `choice`, unless you give the two trials the same
-scope on purpose (see below).
+The shared data is split into **scopes**. By default, each trial reads and writes in its own
+scope. A choice made in round 1 doesn’t count toward round 2 unless you give both trials the
+same `multiplayer_scope`.
 
 Participants running the same timeline share each trial's scope automatically: the scope is
 named after the trial's position in the timeline, so the fifth trial is the same scope for

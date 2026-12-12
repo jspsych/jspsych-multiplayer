@@ -182,13 +182,13 @@ The session tracks whether each participant is still in the group:
 
 - **`left` is final.** A participant who has left stays `left`, even if their connection comes
   back.
-- **Every member ends up counting them as `left`.** When one participant's browser counts
-  someone as left, it tells the others, and every browser that shows that participant as
-  `away` counts them as left at once. A participant the group counted as left finds out when their connection recovers:
-  their session closes with a `connection_lost` error.
-- **Your own dropouts don't count against others.** While your connection is down, the
-  session stops its dropout timers for the other participants. When your connection comes
-  back, it starts a full dropout timeout again for anyone who is still `away`.
+- **How browsers learn who left.** When one browser marks a participant as `left`, it shares
+  that update with the group. If another browser still has the participant marked `away` when
+  it receives the update, it changes their status to `left`. If the participant reconnects and
+  sees that the group has marked them as `left`, their session closes with a `connection_lost` error.
+- **Your browser resets its dropout timers when you reconnect.** When your connection
+  drops, your browser clears its timers for other participants. When you reconnect, it
+  gives each participant it still marks as `away` the full dropout timeout again.
 - **A participant's data stays after they leave,** so count participants by presence, not by
   who has data.
 

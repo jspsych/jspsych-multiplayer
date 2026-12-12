@@ -33,17 +33,17 @@ await jsPsych.multiplayer.connect(adapter, {
 });
 ```
 
-When one participant's browser counts someone as left, it tells the others, and every browser
-that shows that participant as `away` counts them as left at once. If that participant's
-connection comes back, their own session closes with a `connection_lost` error. Either way, every member ends up
-counting the same participant as left.
+When one browser marks a participant as `left`, it shares that update with the group.
+If another browser still has the participant marked `away` when it receives the update,
+it changes their status to `left`. If the participant reconnects and sees that the group
+has marked them as `left`, their session closes with a `connection_lost` error.
 
 How quickly an adapter notices a drop depends on the backend; see
 [Choosing a backend](choosing-a-backend). With every backend:
 
-- **A participant's data stays after they leave.** Their entry remains in the shared data, so
-  count participants with `presence`, which every `wait_for`, `ready`, and `end_when`
-  callback receives as its second argument, not by counting the entries in the shared data.
+- **Use `presence` to count who is still in the group.** A participant's entry stays in the
+  shared data after they leave. The `wait_for`, `ready`, and `end_when` callbacks receive
+  `presence` as their second argument.
 - **A departure is not a timeout.** A slow participant who stays connected is never marked
   `left`. Keep timeouts for participants who are present but never act.
 
@@ -76,9 +76,12 @@ on_finish: (data) => {
 
 ### Which participants a trial depends on
 
+In a [sealed group](forming-groups#forming-then-sealed), membership is fixed and no new
+participants can join.
+
 - **Barrier trials** (`sync`, `ready`, `choice`, `match`, `role`, `scoreboard`) take a
   `participants` parameter. The default, `null`, means:
-  - in a [sealed group](forming-groups), every other member who hasn't left, including
+  - in a sealed group, every other member who hasn't left, including
     members who are only `away` (they may come back);
   - otherwise, every other participant who is `connected` when the wait starts.
     Participants who are only `away` at that moment are left out: before the group is sealed,
@@ -86,10 +89,13 @@ on_finish: (data) => {
 
   Pass a list to depend on specific participants, or `[]` to ignore departures.
 - **Live trials** (`chat`, `draw`, `reference-game`) take `end_on_participant_left`,
-  default `true`. For `chat` and `draw`, the trial ends when any other member of a sealed group
-  who hasn't left leaves, or, before the group is sealed, when a participant who was connected
-  when it started leaves. A `reference-game` round ends only if its partner leaves before
-  feedback begins. Set it to `false` to carry on with whoever remains.
+  which defaults to `true`. At the start of a `chat` or `draw` trial, the plugin checks
+  whether the group is sealed. In a sealed group, the trial depends on every other member
+  who hasn't left. Before the group is sealed, it depends on the other participants who are
+  `connected` when the trial starts. The trial ends if any of those participants is marked
+  `left`. In `reference-game`, a departure ends the round if the partner leaves before
+  feedback begins. Set `end_on_participant_left` to `false` to keep the trial running after
+  a departure.
 
 ### Lobbies
 
