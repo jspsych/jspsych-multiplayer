@@ -66,17 +66,19 @@ timeline.push({
 recording an outcome. If the experiment ends or is aborted while the trial is waiting, the trial
 stops quietly: `on_timeout` isn't called and no data is recorded.
 
-## Each gate has its own shared data
+## How readiness is counted
 
-Each trial has its own part of the shared data, so readiness at one gate never carries over to
-the next. When this participant clicks, the plugin merges `write_data` and `ready: true` into
-their part of this trial's data. The gate counts the participants who have written `ready` in this
-trial and haven't left the session. Participants running the same timeline share each trial's data
-because it is named by the trial's position in the timeline (or by the trial's `multiplayer_scope`
-parameter; see [How it works](../guides/how-it-works)).
+When this participant clicks, the plugin merges `write_data` and `ready: true` into their part
+of this trial's shared data. The gate counts the participants who have written `ready` in this
+trial and haven't left the session.
 
-Values written with `write_data` stay in this trial's data. To use one in a later trial, such as a
-display name, save it in the trial's data in `on_finish`, or write it to the session's shared
+## Across trials
+
+Each ready trial has its own part of the shared data, so readiness in one doesn't carry over
+to the next unless the two trials have the same `multiplayer_scope` (see
+[How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)). Values written with
+`write_data` stay in this trial's part of the shared data. To use one in a later trial, such as
+a display name, save it in the trial's data in `on_finish`, or write it to the session's shared
 data, which lasts the whole session:
 
 ```js

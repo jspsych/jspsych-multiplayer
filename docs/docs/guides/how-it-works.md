@@ -2,14 +2,14 @@
 id: how-it-works
 title: How it works
 sidebar_label: How it works
-description: The shared data every multiplayer trial reads and writes, who can write it, how it is divided between trials, and how the group tracks who is still connected.
+description: The shared data every multiplayer trial reads and writes, who can write it, how it is divided between trials, how the group tracks who is still connected, and how participants get the same random values and time.
 ---
 
 # How it works
 
 Every multiplayer trial reads and writes one shared object. This page explains who can write
-it, how it is divided between trials, how the group tracks who is still connected, and what the
-multiplayer API does not do.
+it, how it is divided between trials, how the group tracks who is still connected, how
+participants get the same random values and time, and what jsPsych Multiplayer does not do.
 
 ## The shared data
 
@@ -92,19 +92,14 @@ Alongside the data, every participant has a **presence** status:
 | Status | Meaning |
 | --- | --- |
 | `connected` | The participant is connected. |
-| `away` | Their connection dropped. A brief network hiccup looks like this. |
-| `left` | They were away longer than the dropout timeout (10 seconds by default), or reloaded the page. |
-
-A participant whose connection comes back on the same page, after a network outage for
-example, becomes `connected` again, as long as they return before the dropout timeout. Once a
-participant is `left`, they stay `left`, and the whole group agrees on it. A participant who
-reloads has restarted the experiment, so the others count them as `left`.
-[Rejoining](handling-dropouts#rejoining) explains the details.
+| `away` | Their connection dropped. A brief network interruption looks like this, and the participant can still come back. |
+| `left` | They were away longer than the dropout timeout (10 seconds by default), or reloaded the page. `left` is final. |
 
 A participant's data stays in the shared data after they leave, so **count participants by
 presence, not by who has data**. Every condition function the plugins take, such as
-`wait_for`, receives the presence as its second argument for this reason. [Handling
-dropouts](handling-dropouts) covers what the plugins do when someone leaves.
+`wait_for`, receives the presence as its second argument for this reason.
+[Handling dropouts](handling-dropouts) covers how a departure is detected, what the plugins do
+when someone leaves, and when a participant can rejoin.
 
 ## Two kinds of trial
 
@@ -120,7 +115,25 @@ Most multiplayer trials follow one of two patterns:
 
 The two kinds handle departures differently; see [Handling dropouts](handling-dropouts#which-participants-a-trial-depends-on).
 
-## What it does not do
+## Shared randomness and the shared clock
+
+- **Random values.** `jsPsych.multiplayer.random()`, `randomInt()`, `shuffle()` and `sample()`
+  give every participant in the group the same result when they make the same call with the
+  same key, for example to pick the group's condition or stimulus order. By default each group
+  gets different values, because they are seeded with the group's session ID; pass the same
+  `randomSeed` to `connect()` to give every group the same values. `Math.random()` and
+  `jsPsych.randomization` are not shared between participants. See
+  [Shared randomness](../reference/multiplayer-api#shared-randomness).
+- **Shared deadlines.** The participants agree on a start time from `jsPsych.multiplayer.now()`
+  in the shared data, for example by each writing their own and using the earliest, as
+  [`multiplayer-countdown`](../reference/plugin-multiplayer-countdown) does. Each participant
+  can then use that start time and their own call to `now()` to calculate how much time is
+  left. With Firebase, `now()` estimates server time using the offset Firebase reports. With
+  the local adapter, every tab uses the same computer's clock. With JATOS, each participant
+  uses their own computer's clock and `clockSynced` is `false`. See
+  [Shared clock](../reference/multiplayer-api#shared-clock).
+
+## What jsPsych Multiplayer does not do
 
 - **It does not recruit participants.** Getting several people to arrive at the same time is
   up to your recruitment platform. The plugins take over once they have arrived, with a lobby

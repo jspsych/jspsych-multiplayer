@@ -100,9 +100,6 @@ to tell who is still connected:
 - **Calling `jsPsych.multiplayer.disconnect()`** removes the tab from the session at once, like
   closing it.
 
-A participant who drops out keeps their data. Count participants by presence, not by the number
-of entries in the shared data.
-
 There is no network, so a tab never loses its own connection and never shows `reconnecting`.
 The dropout fields in trial data (`multiplayer_outcome` and `left_participant`) work as on any
 backend; see [Handling dropouts](../guides/handling-dropouts).

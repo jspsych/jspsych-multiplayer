@@ -34,28 +34,22 @@ to collect data.
 | Setup | none | a JATOS group study | a Firebase project and its security rules |
 | Who forms groups | you, by sharing a link | JATOS | you, by sharing a link, or the adapter with `matchmaking` |
 | Shared data capacity | about 5 MB for the whole group (browser `localStorage`) | the JATOS group session's limit, set by your JATOS server | 128 KB per participant with the recommended rules (can be raised) |
-| Shared clock (`now()`) | exact (one computer) | **no**: each computer's own clock | yes, Firebase's server time |
+| Clock used by `now()` | Same computer clock for all tabs | Each participant's own computer clock | Estimate of Firebase server time |
 | Cost | free | your server | free tier, then pay per use |
 | Recruitment and data storage | — | built into JATOS | yours to arrange |
-| Use it for | building, testing, demos | labs that already run JATOS | cross-device studies without a server |
+| Use it for | building, testing, demos | labs that already run JATOS | cross-device studies without your own server |
 
 ## How much data each backend holds
 
 Every write sends all of a participant's shared data, including what they wrote in earlier
-trials, and it stays there until the session ends. So a long study that shares a lot, such as
-many rounds of chat or drawing, can run into a backend's limit. When a write is too large, the
+trials. So a long study that shares a lot, such as many rounds of chat or drawing, can run into
+the backend's limit (the "Shared data capacity" row above). When a write is too large, the
 backend rejects it, and none of that participant's later writes reach the group either.
 
-- **Local** keeps the whole group's data in the browser's `localStorage`, which holds about
-  5 MB per site. That is plenty for testing.
-- **JATOS** keeps the whole group's data in one JATOS group session. The size limit is part of
-  the JATOS server's configuration; ask your JATOS administrator before running a long study.
-- **Firebase** allows each participant up to 128 KB with the adapter's recommended security
-  rules. You can raise the limit in your rules; Firebase itself allows several megabytes.
-
-Most studies share only choices, scores, and short messages and stay far below these limits.
-Keep response times and full trial records in jsPsych's own data, which is not shared. See
-[How much data you can share](../reference/multiplayer-api#how-much-data-you-can-share).
+To stay under the limit, share only what the other participants need to see, such as choices
+and scores, and keep response times and full trial records in jsPsych's own data, which is not
+shared. With JATOS, ask your JATOS administrator what the limit is before running a long study.
+See [How much data you can share](../reference/multiplayer-api#how-much-data-you-can-share).
 
 ## Local: for building and testing
 
@@ -63,8 +57,8 @@ Keep response times and full trial records in jsPsych's own data, which is not s
 of **one browser on one computer**. It cannot connect participants on different computers, so
 it is never the backend for a real study.
 
-It is the fastest way to develop: no server, no account, instant reloads. Every example and
-guide on this site uses it. Open one tab per participant, and copy the page address, including
+It is the fastest way to develop: no server, no account, instant reloads. Getting started and
+most of the examples use it. Open one tab per participant, and copy the page address, including
 its `?mp_session=…`, from the first tab into the others.
 
 ## JATOS: if your lab runs JATOS
@@ -92,7 +86,7 @@ waiting room (see [Forming groups](forming-groups)). How long to wait for the co
 for a dropped connection to come back, is set with jsPsych's own `connectTimeout` and
 `reconnectTimeout` options to `connect()`.
 
-## Firebase: cross-device without a server
+## Firebase: cross-device without your own server
 
 [`adapter-multiplayer-firebase`](../reference/adapter-multiplayer-firebase) keeps the shared
 data in a Google Firebase Realtime Database. You create a free Firebase project, paste its

@@ -59,7 +59,7 @@ timeline.push({
 The default colors are near-black `#1a1a1a`, red `#e03131`, green `#2f9e44`, blue `#1971c2`, and
 orange `#f08c00`.
 
-`group` is the **trial's** shared data (see [Drawing across trials](#drawing-across-trials)) and
+`group` is the **trial's** shared data (see [Across trials](#across-trials)) and
 `presence` is everyone's connection status. Both are frozen, so read them but don't modify them.
 To show names written in an earlier trial, read them from the session scope, for example
 `roster_label: (id) => jsPsych.multiplayer.get(id, { scope: "session" })?.name ?? id`.
@@ -94,10 +94,11 @@ If this participant's own connection is lost for good, the trial ends with
 fails is retried automatically, and every write carries the participant's complete list of
 strokes, so nothing is lost.
 
-## Drawing across trials
+## Across trials
 
-Strokes are kept in the trial's own part of the shared data (its [trial
-scope](../guides/how-it-works)), so every draw trial starts with a blank canvas, even when the same
+Strokes are kept in the trial's own part of the shared data (see
+[How it works](../guides/how-it-works#each-trial-has-its-own-shared-data)), so every draw trial
+starts with a blank canvas, even when the same
 trial runs again in a loop. To keep drawing on one canvas across several trials, give those trials
 the same `multiplayer_scope`:
 
