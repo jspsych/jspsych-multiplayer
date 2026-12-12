@@ -1,6 +1,6 @@
 {
   "name": "@jspsych-multiplayer/extension-presence-check",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "jsPsych extension: an \"Are you still with us?\" inactivity check with configurable dismissal and expiry",
   "type": "module",
   "main": "dist/index.cjs",
