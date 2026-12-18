@@ -37,14 +37,13 @@ A multiplayer experiment has two kinds of parts:
 
 Everything else in the experiment is ordinary jsPsych.
 
-## Before the release
+## Before the packages are published
 
-The multiplayer packages need the `jsPsych.multiplayer` API. It is in review as
-[jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694) and not yet in a `jspsych`
-release, and most of the packages are not on npm yet. Until both are released:
+The multiplayer packages need jsPsych 8.5.0 or later, which includes the
+`jsPsych.multiplayer` API. Most of the packages are not on npm yet, so until they are, load
+them from a local build:
 
-- **jsPsych** loads from a preview build of #3694, pinned to one commit, as in the code
-  below.
+- **jsPsych** loads from unpkg, as in the code below.
 - **The multiplayer packages** load from a local build. Clone the repository and build them:
 
   ```sh
@@ -56,9 +55,9 @@ release, and most of the packages are not on npm yet. Until both are released:
   Then make a folder in the repository, for example `my-experiment/`, and put your HTML file
   there. The script tags below point from that folder to the built packages.
 
-After the release, the first two script tags become the usual `jspsych` ones, and the
-multiplayer tags become `https://unpkg.com/@jspsych-multiplayer/<package>@<version>` URLs.
-The rest of this page stays the same.
+Once the packages are published, the multiplayer tags become
+`https://unpkg.com/@jspsych-multiplayer/<package>@<version>` URLs. The rest of this page stays
+the same.
 
 ## Build the experiment
 
@@ -73,11 +72,11 @@ Create `my-experiment/first-trial.html`:
 <!doctype html>
 <html>
   <head>
-    <!-- jsPsych: the #3694 preview build (see "Before the release") -->
-    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/dist/index.browser.min.js"></script>
+    <!-- jsPsych 8.5.0 or later includes the multiplayer API -->
+    <script src="https://unpkg.com/jspsych@8.5.0"></script>
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/css/jspsych.css"
+      href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css"
     />
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2"></script>
 

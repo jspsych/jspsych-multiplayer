@@ -4,7 +4,7 @@ A synchronization-barrier plugin for multiplayer jsPsych experiments, built on t
 
 This replaces the awkward idioms previously needed for synchronization points — a `call-function` trial with `async`/`done`, or an `html-keyboard-response` trial with `choices: "NO_KEYS"`, an `on_start` that awaits `jsPsych.multiplayer.wait()`, and a manual `jsPsych.finishTrial()`.
 
-> **Status:** requires the jsPsych multiplayer API from [jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694), which is not yet in a jsPsych release. On a jsPsych without `jsPsych.multiplayer`, the trial throws an error saying so.
+> **Status:** requires the jsPsych multiplayer API, in jsPsych 8.5.0 and later. On a jsPsych without `jsPsych.multiplayer`, the trial throws an error saying so.
 
 ## Prerequisites
 

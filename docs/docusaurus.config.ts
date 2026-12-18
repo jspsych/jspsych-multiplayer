@@ -46,13 +46,13 @@ const config: Config = defineJspsychConfig({
     ],
   },
 
-  // The multiplayer API is jsPsych#3694, which is not yet in a `jspsych` release. Remove this
-  // bar, and the "Before the release" section of Getting started, once a release carries it.
+  // Most packages are not on npm yet. Remove this bar, and the "Before the packages are
+  // published" section of Getting started, once they are.
   themeConfig: {
     announcementBar: {
       // Changing the id shows the bar again to readers who closed an earlier version
-      id: "prerelease-3694-v2",
-      content: `jsPsych Multiplayer needs a multiplayer API that is not in a jsPsych release yet. <a href="${baseUrl}getting-started#before-the-release">How to try it today</a>.`,
+      id: "prerelease-packages-v3",
+      content: `jsPsych 8.5.0 includes the multiplayer API. The jsPsych Multiplayer packages are not on npm yet. <a href="${baseUrl}getting-started#before-the-packages-are-published">How to try them today</a>.`,
       isCloseable: true,
     },
   },

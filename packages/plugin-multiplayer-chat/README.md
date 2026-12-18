@@ -4,7 +4,7 @@ A real-time chat-room plugin for multiplayer jsPsych experiments, built on the m
 
 It is the first plugin built on the multiplayer API's real-time **`subscribe`** primitive, as opposed to the barrier-based **update → wait** pattern of [`plugin-multiplayer-sync`](../plugin-multiplayer-sync). Use sync when you need to block until a condition holds; use chat when participants need to exchange messages continuously.
 
-> **Status:** built against the jsPsych multiplayer API from [jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694), which is not yet released. It uses `jsPsych.multiplayer` and throws a clear error on a jsPsych version without it. Tests run the real multiplayer session over an in-memory backend, so no live group session is needed to develop it.
+> **Status:** built against the jsPsych multiplayer API in jsPsych 8.5.0 and later. It uses `jsPsych.multiplayer` and throws a clear error on a jsPsych version without it. Tests run the real multiplayer session over an in-memory backend, so no live group session is needed to develop it.
 
 ## Prerequisites
 

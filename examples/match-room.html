@@ -3,12 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <title>Multiplayer Match Room (pair up + play) — jsPsych multiplayer</title>
-    <!-- jsPsych core MUST carry the multiplayer API (jsPsych#3694), which is not yet in a release.
-         Until it merges, load the PR's preview build from jsDelivr instead of the published `jspsych`.
-         This URL is pinned to #3694 commit f309a68 (preview SHA 49e6a93). A SHA-pinned URL keeps
-         loading indefinitely (it never 404s); what goes stale is the #3694 API it was pinned against,
-         so if the demo misbehaves against a newer #3694, re-pin — see examples/README.md "Running it". -->
-    <script src="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/dist/index.browser.min.js"></script>
+    <!-- jsPsych 8.5.0 and later include the multiplayer API. -->
+    <script src="https://unpkg.com/jspsych@8.5.0"></script>
     <script src="https://unpkg.com/@jspsych/plugin-survey-text"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response"></script>
     <!-- The multiplayer packages resolve from the sibling packages' built dist/ in this repo (run
@@ -23,7 +19,7 @@
     <script src="../packages/plugin-multiplayer-choice/dist/index.browser.min.js?v=1"></script>
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/gh/jspsych/jsPsych@3d954e1620e00cbf372f2be8977dcfc3d162ab6a/packages/jspsych/css/jspsych.css"
+      href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css"
     />
     <style>
       .jspsych-multiplayer-choice-options {
@@ -61,9 +57,8 @@
     // game), which is exactly how match is meant to compose in a real experiment.
     //
     // -----------------------------------------------------------------------------------------------
-    // ILLUSTRATIVE example. Like chat-room.html it needs no server, but connecting ANY adapter still
-    // requires the multiplayer API from jsPsych#3694, which is not yet in a release. The local adapter
-    // is same-origin, same-browser, same-machine — a development/demo tool, NOT for data collection.
+    // RUNNABLE example. Like chat-room.html it needs no server: it runs in two tabs of one browser
+    // (see examples/README.md → "Running it"). The local adapter is same-origin, same-browser, same-machine — a development/demo tool, NOT for data collection.
     // ===============================================================================================
 
     // This demo is designed for a FIXED number of players. Match forms pairs, so with 4 players you

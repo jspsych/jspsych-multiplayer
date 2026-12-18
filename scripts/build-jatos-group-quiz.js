@@ -17,7 +17,6 @@ import {
   multiplayerAsset,
   nodeModulesAsset,
   jspsychCoreRewrites,
-  printPre3694Caveat,
   rewriteAssetPaths,
   zipStudy,
 } from "./lib/build-jatos-study.js";
@@ -86,4 +85,3 @@ zipStudy({ distDir, assetsDir, jasFileName, studyDirName: STUDY_DIR_NAME, zipNam
 
 console.log(`\n  Import dist/${zipName} into JATOS.`);
 console.log(`  One study link for everyone — presenter clicks Host, participants click Player.`);
-printPre3694Caveat();

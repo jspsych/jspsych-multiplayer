@@ -193,29 +193,13 @@ export function zipStudy({ distDir, assetsDir, jasFileName, studyDirName, zipNam
 }
 
 /**
- * The caveat every archive built from this repo currently carries. Printed at the end of each build
- * so it can't be missed, and mirrored in the examples' own header comments.
- */
-export function printPre3694Caveat() {
-  console.log(
-    `\n  NOTE: the bundled jsPsych core is the vendored preview build of jsPsych#3694\n` +
-      `  (vendor/jspsych), because no jsPsych release carries the multiplayer API yet. Refresh it\n` +
-      `  with \`npm run vendor-jspsych <sha>\` when #3694 changes.`,
-  );
-}
-
-/**
  * Path rewrites for the jsPsych core `<script>` and stylesheet an example loads, whatever URL it
- * uses: the published package on unpkg, or a #3694 preview build pinned on jsDelivr. Reading the
- * URLs from the HTML means re-pinning the examples to a new preview SHA needs no change here.
+ * uses: the published package on unpkg, with or without a version. Reading the URLs from the HTML
+ * means changing the examples' jsPsych version needs no change here.
  */
 export function jspsychCoreRewrites(html) {
-  const script = html.match(
-    /"(https:\/\/(?:unpkg\.com\/jspsych|cdn\.jsdelivr\.net\/gh\/jspsych\/jsPsych@[0-9a-f]+\/packages\/jspsych\/dist\/index\.browser\.min\.js))"/,
-  );
-  const css = html.match(
-    /"(https:\/\/(?:unpkg\.com\/jspsych|cdn\.jsdelivr\.net\/gh\/jspsych\/jsPsych@[0-9a-f]+\/packages\/jspsych)\/css\/jspsych\.css)"/,
-  );
+  const script = html.match(/"(https:\/\/unpkg\.com\/jspsych(?:@[\w.-]+)?)"/);
+  const css = html.match(/"(https:\/\/unpkg\.com\/jspsych(?:@[\w.-]+)?\/css\/jspsych\.css)"/);
   if (!script || !css) {
     throw new Error(
       "Couldn't find the jsPsych core <script> and stylesheet URLs in the example's HTML.",

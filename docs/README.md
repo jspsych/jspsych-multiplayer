@@ -56,15 +56,12 @@ rename or move a page.
   Parameters, Data, any topic sections, and Example. Adapter pages have Options, Setup, and
   Presence and dropouts instead. A new package needs a page and a sidebar entry, and a line in
   the package list on the landing page.
-- **The API is not released yet.** The docs are written against `jsPsych.multiplayer` from
-  [jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694), which is still an open PR, and
-  most packages are not on npm. That is why there is an `announcementBar` in
-  `docusaurus.config.ts` and a "Before the release" section in Getting started. When a
-  `jspsych` release carries the API and the packages are published, remove both, change the
-  script tags in Getting started to unpkg URLs, and re-check the pages against the API as
-  merged.
-- **The preview build is pinned** in Getting started (the jsDelivr URLs). Keep the SHA the same
-  as the one in `examples/`; `examples/README.md` explains how to re-pin it.
+- **The packages are not published yet.** jsPsych 8.5.0 carries `jsPsych.multiplayer`, but most
+  packages are not on npm. That is why there is an `announcementBar` in `docusaurus.config.ts`
+  and a "Before the packages are published" section in Getting started. When the packages are
+  published, remove both and change the multiplayer script tags in Getting started to unpkg URLs.
+- **The jsPsych version is pinned** in Getting started (`jspsych@8.5.0`). Keep it the same as the
+  one in `examples/`.
 - **`overrides.webpack` is pinned** in `package.json`. webpack ≥ 5.102 tightened the
   `ProgressPlugin` options schema, which Docusaurus 3.9's `webpackbar` fails validation
   against. Docusaurus packages are pinned to 3.9.2 to match `@jspsych/docusaurus-preset`; a

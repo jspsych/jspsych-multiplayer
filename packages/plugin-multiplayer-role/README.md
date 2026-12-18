@@ -9,9 +9,7 @@ It builds on the jsPsych multiplayer API (`@jspsych/jspsych` group sessions). Ro
 short barrier trial: it waits until the group is ready, computes the map, and saves the assignment to
 the data record, where the role accessors read it for downstream trials.
 
-> **Status.** Requires the jsPsych multiplayer API
-> ([jsPsych#3694](https://github.com/jspsych/jsPsych/pull/3694)), which is not yet in a jsPsych
-> release, plus a network adapter (e.g. JATOS group sessions). On a jsPsych without
+> **Status.** Requires the jsPsych multiplayer API, in jsPsych 8.5.0 and later, plus a network adapter (e.g. JATOS group sessions). On a jsPsych without
 > `jsPsych.multiplayer`, the trial throws an error saying so.
 
 ## Loading
