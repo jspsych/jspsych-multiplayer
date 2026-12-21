@@ -57,7 +57,7 @@ The clamp to `[0, duration]` is the v1 mitigation for all of the above: displays
 
 ## Composing with a barrier
 
-Because ends are only synchronized within skew + latency, follow the countdown with a hard barrier when you need every client past the line before the next trial:
+The countdown can end at slightly different times for each player. In this two-player example, the ready trial completes successfully once both connected players click ready:
 
 ```js
 const timeline = [
@@ -66,9 +66,15 @@ const timeline = [
     duration: 60000,
     stimulus: "Time left to draw:",
   },
-  { type: jsPsychMultiplayerReady }, // wait for everyone before scoring
+  {
+    type: jsPsychMultiplayerReady,
+    stimulus: "Click when you're ready to see the scores.",
+    expected_players: 2,
+  },
 ];
 ```
+
+If a player leaves, the ready trial can also end without both players clicking. Before scoring, check that the ready trial's `multiplayer_outcome` is `"completed"`.
 
 ## Example: a one-minute drawing timer
 
